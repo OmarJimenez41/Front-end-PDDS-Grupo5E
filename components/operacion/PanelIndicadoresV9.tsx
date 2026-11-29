@@ -1,5 +1,6 @@
 'use client'
-import {useContext} from 'react'
+import {useContext,useEffect,useState} from 'react'
+import {createPortal} from 'react-dom'
 import {useV9} from './ContextoV9'
 import {UmbralesCtx} from './umbrales'
 import {PanelTrabajoV9} from './PanelTrabajoV9'
@@ -18,11 +19,13 @@ export function PanelIndicadoresV9({hora}:{hora:(h:number)=>string;escenarioId?:
 }
 
 const punto:Record<Luz,string>={vacío:'#64748b',verde:'#059669',ámbar:'#d97706',rojo:'#dc2626','no disponible':'#94a3b8'}
-/** Indicadores de la operación siempre a la vista sobre el mapa (JP 26/11); clic abre el panel completo. */
+/** Indicadores críticos fijos arriba, junto al estado (JP 27/11): cantidades compactas; clic abre el panel completo. */
 export function IndicadoresMini(){
- const ctx=useV9(),u=useContext(UmbralesCtx)
+ const ctx=useV9(),u=useContext(UmbralesCtx),[destino,setDestino]=useState<HTMLElement|null>(null)
+ useEffect(()=>{setDestino(document.getElementById('indicadores-cabecera'))},[])
  if(!ctx.mapa)return null
- const r=resumenGlobal(ctx.mapa,ctx.unidades)
- const items=[{nombre:'Flota',pct:r.ocupacion,luz:luzOcupacion(r.ocupacion,r.capacidad,ctx.limites),detalle:'Ocupación de la flota'},{nombre:'Stock',pct:r.porcentajeStock,luz:luzStock(r.porcentajeStock,u.stock),detalle:'Stock de almacenes intermedios'}]
- return <button type="button" className="indicadores-mini" title="Ver indicadores" onClick={()=>ctx.setPanelActivo('indicadores')}>{items.map(i=><span key={i.nombre} title={i.detalle}><i style={{background:punto[i.luz]}} aria-hidden="true"/>{i.nombre} <b>{i.pct==null?'—':`${i.pct.toFixed(1)} %`}</b></span>)}</button>
+ const r=resumenGlobal(ctx.mapa,ctx.unidades),n=new Intl.NumberFormat('es-PE')
+ const items=[{nombre:'Flota',valor:r.carga==null?'—':`${n.format(r.carga)}/${n.format(r.capacidad)}`,luz:luzOcupacion(r.ocupacion,r.capacidad,ctx.limites),detalle:`Productos a bordo / capacidad de la flota${r.ocupacion==null?'':` (${r.ocupacion.toFixed(1)} %)`}`},{nombre:'Stock',valor:`${n.format(r.stock)}/${n.format(r.capacidadStock)}`,luz:luzStock(r.porcentajeStock,u.stock),detalle:`Productos disponibles / capacidad de almacenes intermedios${r.porcentajeStock==null?'':` (${r.porcentajeStock.toFixed(1)} %)`}`}]
+ const boton=<button type="button" className="indicadores-mini" title="Ver indicadores" onClick={()=>ctx.setPanelActivo('indicadores')}>{items.map(i=><span key={i.nombre} title={i.detalle}><i style={{background:punto[i.luz]}} aria-hidden="true"/>{i.nombre} <b>{i.valor}</b></span>)}</button>
+ return destino?createPortal(boton,destino):boton
 }

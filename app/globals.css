@@ -1240,3 +1240,29 @@
 .indicadores-mini>span{display:inline-flex;align-items:center;gap:4px}
 .indicadores-mini i{width:8px;height:8px;border-radius:50%}
 .indicadores-mini:hover b{text-decoration:underline}
+
+/* Ajustes JP 27/11: filtros rápidos en 2 niveles (tipos arriba, semáforos abajo) */
+.filtros-botonera{align-items:stretch!important}
+.filtros-botonera .filtros-grupos{display:flex;flex-direction:column;gap:3px}
+.filtros-botonera .filtros-linea{display:block;height:1px;background:#e2e8f0;margin:0 2px}
+.filtros-botonera .filtros-acciones{display:flex;flex-direction:column;justify-content:space-between;gap:3px;padding-left:4px;border-left:1px solid #e2e8f0}
+.filtros-botonera .filtros-acciones button{min-width:22px;height:22px}
+/* Flechas de orden más visibles y ocupación en cantidades (JP 27/11) */
+.orden-flechas button{font-size:15px;line-height:1;font-weight:900;padding:3px 8px}
+.flota-pct{white-space:nowrap}.flota-pct small{font-size:10px;font-weight:600;opacity:.8}
+/* Relojes flotantes compactos con fondo oscuro, movibles (JP 27/11) */
+#herramientas-laterales .tiempos-compactos[open]>.relojes-flotantes,.tiempos-compactos[open]>.relojes-flotantes{position:fixed;right:90px;bottom:12px;z-index:60;display:flex;align-items:stretch;gap:6px;padding:6px 10px 8px 4px;background:#0f172a;color:#f1f5f9;border-radius:10px;box-shadow:0 8px 24px #0f172a55;width:auto}
+.relojes-flotantes .relojes-asa{cursor:grab;color:#64748b;touch-action:none;display:flex;align-items:center}
+.relojes-flotantes .relojes-asa:active{cursor:grabbing}
+.relojes-grupos{display:flex;flex-direction:column;gap:4px}
+.relojes-grupo{display:flex;gap:12px;margin:0;padding:3px 8px 4px;border:1px solid #334155;border-radius:7px;min-width:0}
+.relojes-grupo>legend{padding:0 4px;font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#93c5fd}
+.relojes-grupo:last-child>legend{color:#cbd5e1}
+.reloj-item{display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap}
+.reloj-item svg{color:#94a3b8}.reloj-item b{font-weight:600;font-variant-numeric:tabular-nums}
+/* Cabecera: solo estado + indicadores críticos a la derecha (JP 27/11) */
+.paqrap-app>.cabecera-flotante{justify-content:flex-end!important}
+#indicadores-cabecera:empty{display:none}
+#indicadores-cabecera{pointer-events:auto}
+#indicadores-cabecera .indicadores-mini{margin:0;padding:5px 10px;border:1px solid #ffffffb0;border-radius:20px;background:#ffffffd4;font-size:11px;backdrop-filter:blur(5px)}
+#indicadores-cabecera .indicadores-mini b{font-variant-numeric:tabular-nums}

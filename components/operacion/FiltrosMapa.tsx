@@ -25,11 +25,10 @@ export function FiltrosRapidosMapa(){
  const ocupacion=[['todos','Todas las ocupaciones','∗',''],['vacío','Sin carga (0 %)','V','#64748b'],['verde',`Baja: menos de ${ctx.limites.verde} %`,'B','#059669'],['ámbar',`Media: ${ctx.limites.verde} % a menos de ${ctx.limites.rojo} %`,'M','#d97706'],['rojo',`Alta: desde ${ctx.limites.rojo} %`,'A','#dc2626']] as const
  return <section className="filtros-rapidos-mapa filtros-botonera" aria-label="Filtros rápidos del mapa" style={{transform:`translate(${pos.x}px,${pos.y}px)`}} onPointerDown={e=>e.stopPropagation()}>
  <button type="button" className="filtros-asa" aria-label="Mover filtros" title="Arrastra para mover" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);arrastre.current={x:e.clientX,y:e.clientY,px:pos.x,py:pos.y}}} onPointerMove={e=>{const a=arrastre.current;if(a)setPos({x:a.px+e.clientX-a.x,y:a.py+e.clientY-a.y})}} onPointerUp={()=>{arrastre.current=null}}><GripVertical className="size-3.5"/></button>
- <div className="opciones-filtro" role="group" aria-label="Tipo de vehículo">{tipos.map(([v,t,Icono])=><button key={v} type="button" title={t} aria-label={t} aria-pressed={f.tipo===v} onClick={()=>cambiar('tipo',v)}>{Icono?<Icono className="size-4"/>:'Todo'}</button>)}</div>
- <span className="filtros-separador" aria-hidden="true"/>
- <div className="opciones-filtro" role="group" aria-label="Ocupación">{ocupacion.map(([v,t,letra,color])=><button key={v} type="button" title={t} aria-label={t} aria-pressed={f.luzUnidad===v} onClick={()=>cambiar('luzUnidad',v)} style={color?{color,borderColor:color}:undefined}><b>{letra}</b></button>)}</div>
- <span className="filtros-separador" aria-hidden="true"/>
- <button type="button" title="Restablecer filtros" aria-label="Restablecer filtros" onClick={() => ctx.setFiltros({...filtrosIniciales})}><RotateCcw className="size-3.5"/></button>
- <button type="button" title="Ocultar filtros rápidos" aria-label="Cerrar filtros rápidos" onClick={()=>setVisible(false)}><X className="size-3.5"/></button>
+ <div className="filtros-grupos"><div className="opciones-filtro" role="group" aria-label="Tipo de vehículo">{tipos.map(([v,t,Icono])=><button key={v} type="button" title={t} aria-label={t} aria-pressed={f.tipo===v} onClick={()=>cambiar('tipo',v)}>{Icono?<Icono className="size-4"/>:'Todo'}</button>)}</div>
+ <span className="filtros-linea" aria-hidden="true"/>
+ <div className="opciones-filtro" role="group" aria-label="Ocupación">{ocupacion.map(([v,t,letra,color])=><button key={v} type="button" title={t} aria-label={t} aria-pressed={f.luzUnidad===v} onClick={()=>cambiar('luzUnidad',v)} style={color?{color,borderColor:color}:undefined}><b>{letra}</b></button>)}</div></div>
+ <div className="filtros-acciones"><button type="button" title="Restablecer filtros" aria-label="Restablecer filtros" onClick={() => ctx.setFiltros({...filtrosIniciales})}><RotateCcw className="size-3.5"/></button>
+ <button type="button" title="Ocultar filtros rápidos" aria-label="Cerrar filtros rápidos" onClick={()=>setVisible(false)}><X className="size-3.5"/></button></div>
  </section>
 }

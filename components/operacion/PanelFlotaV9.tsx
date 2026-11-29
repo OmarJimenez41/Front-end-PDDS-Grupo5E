@@ -1,16 +1,18 @@
 'use client'
 import {PanelTrabajoV9} from './PanelTrabajoV9'
-import {useMemo,useState} from 'react'
+import {useMemo,useState,type ComponentProps} from 'react'
 import type {Incidencia,UnidadOperativa} from '../../lib/api/operacion'
 import type {EstadoDetalle} from '../../lib/operacion/lectura'
 import {luzOcupacion,claseLuz,estadoEnEspanol,metricasUnidad,unidadCumple,type MetricasUnidad} from '../../lib/operacion/mejorasV9'
 import {useV9} from './ContextoV9'
-import {Car,Motorbike,Bike,Warehouse,Navigation,PackageCheck,Clock3,Wrench,Ban,Flag,type LucideIcon} from 'lucide-react'
+import {Car,Motorbike,Bike,Warehouse,Navigation,Clock3,Wrench,Ban,Flag,type LucideIcon} from 'lucide-react'
 import type {EstadoUnidad,TipoVehiculo} from '../../lib/api/operacion'
 
 // Íconos para que cada unidad ocupe una sola línea (JP 26/11): tipo, estado y distancia sin texto largo.
 const ICONO_TIPO:Record<TipoVehiculo,LucideIcon>={AUTO:Car,MOTO:Motorbike,BICICLETA:Bike}
-const ICONO_ESTADO:Record<EstadoUnidad,LucideIcon>={EN_BASE:Warehouse,PROGRAMADA:Clock3,EN_RUTA:Navigation,EN_SERVICIO:PackageCheck,AVERIADA:Wrench,EN_MANTENIMIENTO:Wrench,NO_DISPONIBLE:Ban}
+// Entregando: la misma flecha de "en ruta" girada 90° hacia abajo (JP 27/11: más intuitivo que la caja).
+const Entregando=((props:ComponentProps<typeof Navigation>)=><Navigation {...props} style={{...props.style,transform:'rotate(90deg)'}}/>) as LucideIcon
+const ICONO_ESTADO:Record<EstadoUnidad,LucideIcon>={EN_BASE:Warehouse,PROGRAMADA:Clock3,EN_RUTA:Navigation,EN_SERVICIO:Entregando,AVERIADA:Wrench,EN_MANTENIMIENTO:Wrench,NO_DISPONIBLE:Ban}
 
 type Extendida=UnidadOperativa&Partial<MetricasUnidad>
 type Orden='ocupacionPct'|'salidaH'|'llegadaH'|'llegadaDestinoH'|'destinoKm'|'origenKm'|'recorridoKm'|'destinoMin'|'origenMin'
@@ -43,8 +45,6 @@ export function PanelFlota({unidades,detalle,hora,seleccion,onSeleccion,incidenc
  return <PanelTrabajoV9 className="panel-flota" titulo={`Flota operativa (${unidades?.length??0})`} descripcion="Ocupación, trayectos y productos de cada unidad." onCerrar={()=>onSeleccion(null)}>
   <div className="flota-contenido">
    {detalle!=='actual'&&<p role="status" className="flota-aviso">Detalle {detalle==='pendiente'?'pendiente de sincronización':'desactualizado'}. Los filtros conservan el último dato recibido.</p>}
-   {unidades&&!flotaOficial(unidades)&&<p className="flota-aviso">Composición distinta de la flota oficial 37 (10 autos, 15 motos, 12 bicicletas).</p>}
-   {ctx.mapa?.plan&&!ctx.mapa.aplicable&&<p className="flota-aviso">Ruta en actualización. Posición y carga confirmadas.</p>}
    <div className="flota-filtros-principales">
     <label>Unidad<input aria-label="Buscar unidad por código" placeholder="TA01" value={busqueda} onChange={e=>setBusqueda(e.target.value)}/></label>
     <label>Destino<select aria-label="Filtrar UT por destino" value={ctx.filtros.destino??'todos'} onChange={e=>ctx.setFiltros({...ctx.filtros,destino:e.target.value})}><option value="todos">Todos</option>{[...new Set((unidades??[]).flatMap(u=>u.destino?[u.destino.codigo]:[]))].sort().map(c=><option key={c}>{c}</option>)}</select></label>
@@ -63,13 +63,13 @@ export function PanelFlota({unidades,detalle,hora,seleccion,onSeleccion,incidenc
      <E className="flota-icono flota-estado" aria-label={estadoEnEspanol(u.estado)}><title>{estadoEnEspanol(u.estado)}</title></E>
      <span className="flota-distancia" title={nombreMedida}><Flag className="flota-icono" aria-hidden="true"/>{v==null?'—':`${numero.format(v)} ${unidad}`}</span>
      {campo!=='ocupacionPct'&&campo!==medida&&<span className="flota-unidad-orden" title={opciones.find(o=>o[0]===campo)?.[1]}>{valorOrden(u)}</span>}
-     <b className={`flota-pct ${claseLuz[luzOcupacion(u.ocupacionPct,u.capacidad,ctx.limites)]}`} title="Ocupación">{u.ocupacionPct==null?'—':`${numero.format(u.ocupacionPct)} %`}</b>
+     <b className={`flota-pct ${claseLuz[luzOcupacion(u.ocupacionPct,u.capacidad,ctx.limites)]}`} title="Productos a bordo / capacidad (ocupación)">{numero.format(u.carga)}/{numero.format(u.capacidad)}{u.ocupacionPct==null?'':<small> ({Math.round(u.ocupacionPct)} %)</small>}</b>
     </span>})()}
 </button></li>)}</ul>
    {lista.length===0&&<p className="flota-vacia">{unidades?'No hay unidades que coincidan con los filtros.':'Cargando flota…'}</p>}</details>
    {ficha&&<section className="flota-ficha" aria-label={`Detalle de ${ficha.codigo}`}>
     <h3>{ficha.codigo} · {estadoEnEspanol(ficha.tipo)}</h3><p>{estadoEnEspanol(ficha.estado)} · {numero.format(ficha.carga)} / {numero.format(ficha.capacidad)} unidades</p>
-    <dl className="flota-ficha-datos"><div><dt>Ocupación</dt><dd className={claseLuz[luzOcupacion(ficha.ocupacionPct,ficha.capacidad,ctx.limites)]}>{cantidadConUnidad(ficha.ocupacionPct,'%')}</dd></div><div><dt>Origen</dt><dd>{ficha.origen?.codigo??'Sin asignación'}</dd></div><div><dt>Destino</dt><dd>{ficha.destino?.codigo??'Sin asignación'}</dd></div><div><dt>Salida</dt><dd>{ficha.salidaH==null?'No disponible':hora(ficha.salidaH)}</dd></div><div><dt>Próxima llegada</dt><dd>{metricas?.llegadaDestinoH==null?'No disponible':hora(metricas.llegadaDestinoH)}</dd></div><div><dt>Retorno</dt><dd>{ficha.llegadaH==null?'No disponible':hora(ficha.llegadaH)}</dd></div><div><dt>Hasta destino</dt><dd>{trayecto(metricas?.destinoKm,metricas?.destinoMin)}</dd></div><div><dt>Desde salida</dt><dd>{trayecto(metricas?.origenKm,metricas?.origenMin)}</dd></div><div><dt>Recorrido acumulado</dt><dd>{cantidadConUnidad(ficha.recorridoKm,'km')}</dd></div></dl>
+    <dl className="flota-ficha-datos"><div><dt>Ocupación</dt><dd className={claseLuz[luzOcupacion(ficha.ocupacionPct,ficha.capacidad,ctx.limites)]}>{numero.format(ficha.carga)}/{numero.format(ficha.capacidad)}{ficha.ocupacionPct==null?'':` (${Math.round(ficha.ocupacionPct)} %)`}</dd></div><div><dt>Origen</dt><dd>{ficha.origen?.codigo??'Sin asignación'}</dd></div><div><dt>Destino</dt><dd>{ficha.destino?.codigo??'Sin asignación'}</dd></div><div><dt>Salida</dt><dd>{ficha.salidaH==null?'No disponible':hora(ficha.salidaH)}</dd></div><div><dt>Próxima llegada</dt><dd>{metricas?.llegadaDestinoH==null?'No disponible':hora(metricas.llegadaDestinoH)}</dd></div><div><dt>Retorno</dt><dd>{ficha.llegadaH==null?'No disponible':hora(ficha.llegadaH)}</dd></div><div><dt>Hasta destino</dt><dd>{trayecto(metricas?.destinoKm,metricas?.destinoMin)}</dd></div><div><dt>Desde salida</dt><dd>{trayecto(metricas?.origenKm,metricas?.origenMin)}</dd></div><div><dt>Recorrido acumulado</dt><dd>{cantidadConUnidad(ficha.recorridoKm,'km')}</dd></div></dl>
     <button className="flota-ver-envios" onClick={()=>{ctx.setConsultaEnvios({vehiculoId:ficha.id});ctx.setPanelActivo('envios')}}>Ver envíos y productos de esta unidad</button>
     <h4>{ficha.estado==='PROGRAMADA'?'Pedidos programados':'Pedidos y parciales asociados'}</h4>{ficha.pedidos.length===0&&<p>Sin pedidos asociados.</p>}{ficha.pedidos.map((p,i)=><p key={`${p.id}-${i}`}><button className="text-blue-700 underline" onClick={()=>onPedido(p.codigo)}>{p.codigo}</button> · {numero.format(p.cantidad)} unidades · ETA {p.etaH==null?'Sin asignación':hora(p.etaH)}</p>)}
     {ficha.averia&&<p>Avería tipo {ficha.averia.tipo} desde {hora(ficha.averia.desdeH)} hasta {ficha.averia.hastaH==null?'Sin fin':hora(ficha.averia.hastaH)}</p>}{incidencias.filter(i=>i.tipo==='MANTENIMIENTO'&&i.vehiculoId===ficha.id).map(i=><p key={i.id}>Mantenimiento desde {hora(i.instanteH)} hasta {i.finH==null?'Sin fin':hora(i.finH)}</p>)}
