@@ -32,7 +32,7 @@ export function PanelEnvios({mapa,unidades,historial,estadoHistorial,estadoMapa,
  if(!abierto)return null
  return <PanelTrabajoV9 className="panel-envios" titulo={'Envíos, productos y almacenes'} descripcion="Seguimiento de pedidos, parciales y movimientos.">
 <p className="text-slate-500">Corte: {hora(corte)}</p><p role="status" className="text-amber-900">{error}</p>
- {datos&&!datos.planAplicable&&<p className="my-1 rounded bg-amber-50 px-2 py-1 text-amber-900">Plan en actualización: se distinguen asignaciones previstas de entregas confirmadas.</p>}
+
  {ctx.consultaEnvios&&<p className="mt-1 rounded bg-blue-50 px-2 py-1 text-blue-800">Pendientes de {unidades?.unidades.find(u=>u.id===ctx.consultaEnvios?.vehiculoId)?.codigo??`UT ${ctx.consultaEnvios.vehiculoId}`} · <button className="underline" onClick={()=>ctx.setConsultaEnvios(null)}>Ver todas</button></p>}
  {/* Filtros compactos (JP 26/11): menos desplegables y todo a la vista */}
  <div className="filtros-compactos mt-2"><label>Buscar<input aria-label="Filtrar pedido o producto" placeholder="Pedido o P123-1" value={busqueda} onChange={e=>setBusqueda(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&busqueda.trim()){setProducto(busqueda.trim());buscarProducto(busqueda.trim())}}}/></label><button type="button" className="boton-mini" title="Localizar el producto en todos los movimientos, sin importar la ventana" onClick={()=>{if(busqueda.trim()){setProducto(busqueda.trim());buscarProducto(busqueda.trim())}}}>Localizar</button>

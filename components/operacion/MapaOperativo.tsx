@@ -282,7 +282,7 @@ export function MapaOperativo({ state, highlightOrderId, full = false, replanned
       <Warehouse className="size-3.5"/>Mostrando {almacenesFiltrados.length} de {datos.almacenes.length} almacenes por un filtro activo
       <button type="button" onClick={()=>ctx.setFiltros({...ctx.filtros,almacen:'todos',patronAlmacen:'',zonaAlmacen:'todos',luzAlmacen:'todos'})} className="font-bold text-blue-700 underline">Mostrar todos</button>
     </p>}
-    {datos.planAplicable===false&&datos.rutas.some(r=>r.pendientePlan)&&<p className="aviso-plan" title="Las líneas ámbar discontinuas pertenecen al último plan publicado y están pendientes de actualización. Las posiciones son físicas." role="status">{state==='complete'||state==='collapse'?'Último plan publicado':'Plan en actualización'}</p>}
+
   </div>
 }
 

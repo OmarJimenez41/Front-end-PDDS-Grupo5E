@@ -59,7 +59,10 @@ function Header({ scenario, state, replanned, sim, segReal, escenario, dia, esta
   const ejecutando=sim?sim.simulacion.estado==='EJECUTANDO':dia?.estadoMotor==='EJECUTANDO'
   const pausada=sim?sim.simulacion.estado==='PAUSADA':dia?.estadoMotor==='PAUSADA'
   const error=sim?.simulacion.estado==='ERROR'||state==='disconnected'
-  return <header className="cabecera-flotante"><div><strong>{titulo}</strong><span>{fecha}{idUrl!=null?` · Escenario ${idUrl}`:''}</span></div><span role="status" className={error?'estado-error':ejecutando?'estado-activo':pausada?'estado-pausa':'estado-neutro'}><i/>{estado}</span></header>
+  // JP 27/11: sin título fijo que tape el mapa ni fecha (ya está en los relojes); solo el escenario abreviado junto al estado,
+  // y a su lado los 2 indicadores críticos (se inyectan en #indicadores-cabecera desde el mapa).
+  const corto=tipo==='DIA_A_DIA'?'Día a día':tipo==='CINCO_DIAS'?'Simulación 5d':'Colapso'
+  return <header className="cabecera-flotante" title={`${titulo} · ${fecha}${idUrl!=null?` · Escenario ${idUrl}`:''}`}><div id="indicadores-cabecera"/><span role="status" className={error?'estado-error':ejecutando?'estado-activo':pausada?'estado-pausa':'estado-neutro'}><i/>{estado} · {corto}</span></header>
 }
 
 // Un solo estilo de pestaña para toda la aplicación: las principales (Nav) y las de escenario del operador
