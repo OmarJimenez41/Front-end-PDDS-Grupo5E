@@ -69,5 +69,16 @@ export function resumenGlobal(mapa:InstantaneaOperacion|null,detalle:UnidadesOpe
     porcentajeStock:capacidadStock>0?stock*100/capacidadStock:null}
 }
 export function duracionSimulada(horas:number) {
-  const minutos=Math.max(0,Math.floor(horas*60));return `${Math.floor(minutos/1440)} d ${String(Math.floor(minutos/60)%24).padStart(2,'0')}:${String(minutos%60).padStart(2,'0')}`
+  return duracionConDias(horas*3600)
+}
+/** Transcurrido en un solo formato para los dos relojes (JP 30/11): «N d hh:mm:ss». */
+export function duracionConDias(segundos:number) {
+  const s=Math.max(0,Math.floor(segundos)),p=(n:number)=>String(n).padStart(2,'0')
+  return `${Math.floor(s/86400)} d ${p(Math.floor(s/3600)%24)}:${p(Math.floor(s/60)%60)}:${p(s%60)}`
+}
+/** Fecha y hora en un solo formato para los dos relojes (JP 30/11): «dd/mm/aaaa hh:mm:ss», sin comas ni guiones. */
+export function fechaHoraReloj(valor:string|Date,zona?:string) {
+  if(typeof valor==='string'){const [f,h='']=valor.split(/[T ]/);const [a,m,d]=f.split('-');return `${d}/${m}/${a} ${(h+':00:00').slice(0,8)}`}
+  const partes=Object.fromEntries(new Intl.DateTimeFormat('es-PE',{timeZone:zona,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(valor).map(x=>[x.type,x.value]))
+  return `${partes.day}/${partes.month}/${partes.year} ${partes.hour}:${partes.minute}:${partes.second}`
 }

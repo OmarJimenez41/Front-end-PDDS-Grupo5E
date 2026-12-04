@@ -1266,3 +1266,25 @@
 #indicadores-cabecera{pointer-events:auto}
 #indicadores-cabecera .indicadores-mini{margin:0;padding:5px 10px;border:1px solid #ffffffb0;border-radius:20px;background:#ffffffd4;font-size:11px;backdrop-filter:blur(5px)}
 #indicadores-cabecera .indicadores-mini b{font-variant-numeric:tabular-nums}
+
+/* ===== Ajustes JP 03/12 ===== */
+/* Unidades con relleno sólido del semáforo (antes solo contorno) */
+.marcador-unidad button.unidad-solida{width:24px;height:24px;min-width:24px;min-height:24px;padding:3px!important;background:var(--fondo-unidad)!important;border:1.5px solid #fff!important;border-radius:7px!important;box-shadow:0 1px 3px #0f172a59!important}
+.marcador-unidad button.insignia-averia{background:var(--fondo-unidad)!important;border:2px solid #fff!important;box-shadow:0 1px 3px #0f172a59!important}
+.marcador-unidad .unidad-solida>svg{width:16px;height:16px;color:#fff}
+/* Unidad seleccionada: aureola pulsante */
+.marcador-unidad button.unidad-solida.unidad-enfocada{position:relative;outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #0284c7!important}
+.marcador-unidad button.unidad-solida.unidad-enfocada::after{content:'';position:absolute;inset:-7px;border:2px solid #0284c7;border-radius:11px;pointer-events:none;animation:aureola-unidad 1.4s ease-out infinite}
+@keyframes aureola-unidad{0%{transform:scale(.85);opacity:1}100%{transform:scale(1.6);opacity:0}}
+/* Insignia de entrega: unidad detenida entregando productos */
+.insignia-entrega{position:absolute;top:-7px;right:-9px;display:flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:999px;background:#0f172a;color:#fff;border:1.5px solid #fff;box-shadow:0 1px 2px #0f172a66;pointer-events:none}
+.insignia-entrega.leyenda-insignia{position:static;display:inline-flex;margin-right:4px}
+/* Puntos de entrega más tenues que las unidades */
+.marcador-pedido:not([data-seleccionado=true])>div>div:last-child{opacity:.5;box-shadow:none;border-width:1px;transform:scale(.8)}
+/* Almacén seleccionado: parpadeo en vez de cambiar el zoom */
+.almacen-resaltado{animation:parpadeo-almacen 1s ease-in-out 4}
+@keyframes parpadeo-almacen{50%{box-shadow:0 0 0 8px #3b82f680;filter:brightness(1.25)}}
+/* Leyenda de rutas segmentadas */
+.leyenda-lineas .por-recorrer{border-top-style:dashed!important}
+.leyenda-nota-ruta{font-style:italic}
+@media (prefers-reduced-motion:reduce){.marcador-unidad button.unidad-solida.unidad-enfocada::after,.almacen-resaltado{animation:none}}

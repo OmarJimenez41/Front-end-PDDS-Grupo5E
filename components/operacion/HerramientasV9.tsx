@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {FiltrosMapa} from './FiltrosMapa'
 import {useV9} from './ContextoV9'
-import {duracionSimulada} from '../../lib/operacion/mejorasV9'
+import {duracionSimulada,duracionConDias,fechaHoraReloj} from '../../lib/operacion/mejorasV9'
 import type {VistaSimulacion} from '../../lib/api/simulacion'
 import {pedir,mensajeError} from '../../lib/api/simulacion'
 import {CatalogoV9} from './CatalogoV9'
@@ -42,16 +42,15 @@ export function HerramientasV9({sim,segReal,hora,operador,esDia}:{sim:VistaSimul
   }catch(e){setMensaje(`No se pudo descargar el PDF. ${mensajeError(e)}`)}finally{bloqueoExportacion.current=false;setExportando(null)}
  }
 
- const segundos=Math.max(0,Math.floor(segReal)),duracionReal=[Math.floor(segundos/3600),Math.floor(segundos/60)%60,segundos%60].map(v=>String(v).padStart(2,'0')).join(':')
  const accion='inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
  // Relojes en 2 grupos con el mínimo texto (JP 27/11): el rótulo del grupo dice qué es y el ícono distingue fecha/hora de transcurrido.
  const gruposTiempo=[
   ...(esDia?[]:[{rotulo:'Simulación',items:[
-   {titulo:'Fecha simulada',valor:sim?.fechaSimulada?.replace('T',' ')??(ctx.mapa?hora(ctx.mapa.relojH):'—'),icono:CalendarClock},
+   {titulo:'Fecha simulada',valor:sim?.fechaSimulada?fechaHoraReloj(sim.fechaSimulada):(ctx.mapa?hora(ctx.mapa.relojH):'—'),icono:CalendarClock},
    {titulo:'Tiempo simulado transcurrido',valor:ctx.mapa?duracionSimulada(ctx.mapa.relojH-(sim?.simulacion.inicioH??0)):'—',icono:Timer}]}]),
   {rotulo:'Actual',items:[
-   {titulo:'Hora de Lima',valor:actual?.toLocaleString('es-PE',{timeZone:'America/Lima',hour12:false})??'…',icono:Clock3},
-   {titulo:'Tiempo real transcurrido',valor:duracionReal,icono:Timer}]},
+   {titulo:'Hora de Lima',valor:actual?fechaHoraReloj(actual,'America/Lima'):'…',icono:Clock3},
+   {titulo:'Tiempo real transcurrido',valor:duracionConDias(segReal),icono:Timer}]},
  ]
  const contenido=<section className={`herramientas-v9 relative shrink-0 text-xs $herramientas-verticales`} aria-label="Tiempos y herramientas">
  <div id="contenido-barra-v9" hidden={!herramientasVisibles}>

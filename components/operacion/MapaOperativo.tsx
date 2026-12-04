@@ -1,8 +1,8 @@
 'use client'
 import { FiltrosRapidosMapa } from './FiltrosMapa'
 
-import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Maximize2, Minimize2, AlertTriangle, Bike, Motorbike, Car, MapPin, Warehouse, Wrench, X } from 'lucide-react'
+import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Maximize2, Minimize2, AlertTriangle, Bike, Motorbike, Car, MapPin, Package, Warehouse, Wrench, X } from 'lucide-react'
 import { type EstadoPedido, type MapaDatos, type PedidoRastreo, type TipoVehiculo, type Umbrales, type UnidadOperativa, datosMapa, agruparPosiciones, semaforo } from '@/lib/api/operacion'
 import { luzOcupacion, estadoEnEspanol, unidadCumple, almacenCumple } from '../../lib/operacion/mejorasV9'
 import { useV9 } from './ContextoV9'
@@ -13,7 +13,7 @@ import { prepararRutas, rutasEnHora } from '@/lib/operacion/escenaMapa'
 import { LeyendaMapa as Leyenda } from './LeyendaMapa'
 import { IndicadoresMini } from './PanelIndicadoresV9'
 import { extremosBloqueo } from '@/lib/operacion/extremosBloqueo'
-import { ampliarCamara, centrarCamara, limitarCamara, llenarCamara } from '@/lib/operacion/camara'
+import { ampliarCamara, centrarCamara, limitarCamara, llenarCamara, ubicarCamara } from '@/lib/operacion/camara'
 
 // Orienta el ícono según el tramo sin dejarlo de cabeza: hacia la izquierda se voltea en espejo
 // en lugar de girar 180°, así el vehículo siempre queda con las ruedas abajo.
@@ -26,6 +26,9 @@ const COLOR_TIPO: Record<TipoVehiculo, string> = { AUTO: '#2563eb', MOTO: '#7c3a
 const CLASE_TIPO: Record<TipoVehiculo, string> = { AUTO: 'bg-blue-600', MOTO: 'bg-violet-600', BICICLETA: 'bg-teal-600' }
 const ETIQUETA_TIPO: Record<TipoVehiculo, string> = { AUTO: 'Auto', MOTO: 'Moto', BICICLETA: 'Bicicleta' }
 const CLASE_SEMAFORO = { 'vacío': 'bg-slate-500', 'no disponible': 'bg-slate-400', verde: 'bg-emerald-600', ambar: 'bg-amber-500', rojo: 'bg-red-600' } as const
+// Relleno sólido de las unidades (JP 03/12): el color del semáforo va de fondo y el ícono en blanco.
+const FONDO_LUZ: Record<string, string> = { 'vacío': '#64748b', verde: '#059669', 'ámbar': '#d97706', rojo: '#dc2626' }
+const FONDO_AVERIA: Record<number, string> = { 1: '#ea580c', 2: '#991b1b', 3: '#6b21a8' }
 const NOMBRE_ALMACEN: Record<string, string> = { 'ALM-CENTRAL': 'Almacén central', 'ALM-NOROESTE': 'Nor-Oeste', 'ALM-ESTE': 'Intermedio Este' }
 const tonoStock = (pct: number, u: Umbrales) => pct === 0 ? 'vacío' : pct >= u.verde ? 'verde' : pct < u.rojo ? 'rojo' : 'ambar'
 const TEXTO_SEMAFORO = { 'vacío': 'text-slate-700', verde: 'text-emerald-700', ambar: 'text-amber-700', rojo: 'text-red-700' } as const
@@ -70,7 +73,7 @@ export function MapaOperativo({ state, highlightOrderId, full = false, replanned
   const medirPlano = (ancho:number,alto:number) => { const unidad=Math.max(1,Math.min((ancho-24)/70,(alto-24)/50)); return {ancho:unidad*70,alto:unidad*50} }
   useEffect(()=>{
     const p=ctx.enfoque,rect=area.current?.getBoundingClientRect();if(!p||!rect)return
-    setCamara(c=>centrarCamara(c,p,dimensiones.ancho,dimensiones.alto))
+    setCamara(c=>ubicarCamara(c,p,dimensiones.ancho,dimensiones.alto))
   },[ctx.enfoque])
   const ultimoObjetivo = useRef<{ x: number; y: number } | null>(null)
   const arrastre = useRef<{ x: number; y: number; origenX: number; origenY: number } | null>(null)
@@ -85,7 +88,7 @@ export function MapaOperativo({ state, highlightOrderId, full = false, replanned
     const a = datos?.almacenes.find(a => (NOMBRE_ALMACEN[a.codigo] ?? a.codigo) === almacenMarcado), rect = area.current?.getBoundingClientRect()
     if (!a || !rect) return
     ultimoObjetivo.current = { x: a.x, y: a.y }
-    setCamara(c => centrarCamara(c, a, dimensiones.ancho,dimensiones.alto))
+    setCamara(c => ubicarCamara(c, a, dimensiones.ancho,dimensiones.alto))
   }, [almacenMarcado])
   useEffect(() => { if (unidadSeleccionada == null && almacenMarcado == null) ultimoObjetivo.current = null }, [unidadSeleccionada, almacenMarcado])
   useEffect(() => {
@@ -100,13 +103,14 @@ export function MapaOperativo({ state, highlightOrderId, full = false, replanned
       ancho = nuevoAncho; alto = nuevoAlto
       setDimensiones({ancho,alto})
       const objetivo = ultimoObjetivo.current
-      setCamara(c => objetivo ? centrarCamara(c, objetivo, ancho, alto) : encuadreLleno.current?llenarCamara(ancho,alto,nodo.clientWidth-24,nodo.clientHeight-24):limitarCamara(c.x, c.y, c.escala, ancho, alto))
+      setCamara(c => objetivo ? ubicarCamara(c, objetivo, ancho, alto) : encuadreLleno.current?llenarCamara(ancho,alto,nodo.clientWidth-24,nodo.clientHeight-24):limitarCamara(c.x, c.y, c.escala, ancho, alto))
     })
     observador.observe(nodo)
     return () => observador.disconnect()
   }, [!!datos])
   if (!datos) return <div className={`mapa-operativo ${full ? 'absolute inset-0' : 'relative min-h-[480px]'} flex items-center justify-center bg-slate-100 text-sm text-slate-600`}><FiltrosRapidosMapa /><div className="estado-inicial-mapa"><MapPin className="size-7 text-cyan-700"/><strong>{ctx.conexion==='sin-iniciar'?'Simulación sin iniciar':ctx.conexion==='preparando'?'Preparando simulación':ctx.conexion==='cargando'?'Preparando el mapa':'Mapa no disponible'}</strong><span>{ctx.conexion==='sin-iniciar'?'Configura la fecha y pulsa Iniciar simulación. Aquí aparecerá únicamente el nuevo escenario.':ctx.conexion==='preparando'?'Creando el escenario independiente. Espera a que termine la preparación.':ctx.conexion==='cargando'?'Consultando almacenes, flota y rutas del escenario.':'Comprueba la conexión con el servidor para recuperar la vista.'}</span></div></div>
   const incident = state === 'incident'
+  const cerrado = state === 'complete' || state === 'collapse'
   const isCollapse = state === 'collapse'
   const W = 700, H = 500
   const p = (x: number, y: number) => `${x / 70 * W},${H - y / 50 * H}`
@@ -148,10 +152,14 @@ export function MapaOperativo({ state, highlightOrderId, full = false, replanned
   const rutasConsulta:MapaDatos['rutas']=ctx.rutasConsulta.filter(r=>!datos.rutas.some(v=>v.id===r.id)).map(r=>({id:r.id,vehiculoId:r.vehiculoId,tipo:r.tipoVehiculo,puntos:r.trazado.map(p=>[p.x,p.y] as [number,number]),recorrido:[] as [number,number][]}))
   const rutasDibujadas:MapaDatos['rutas'] = [...datos.rutas.filter(ru=>visibles.has(ru.vehiculoId)||rutaMarcada(ru.id,ru.vehiculoId)),...rutasConsulta].sort((a,b)=>Number(rutaMarcada(a.id,a.vehiculoId)||ctx.rutasConsulta.some(r=>r.id===a.id))-Number(rutaMarcada(b.id,b.vehiculoId)||ctx.rutasConsulta.some(r=>r.id===b.id)))
   const enReposo=new Set((mapaVisual?.fisico?.vehiculos??[]).filter(v=>v.disponible&&!v.residual&&!mapaVisual?.fisico?.servicios.some(q=>q.vehiculoId===v.id&&!q.confirmada)&&!datos.incidencias.some(i=>i.vehiculoId===v.id)).map(v=>v.id))
+  // Entregando: la unidad está entre la llegada y el fin de un servicio físico a la hora reproducida. La vista
+  // suavizada no siempre trae el estado del servidor, por eso se deduce también de los servicios.
+  const servicios = mapaVisual?.fisico?.servicios ?? []
+  const entregando = (v: MapaDatos['vehiculos'][number]) => v.estado === 'EN_SERVICIO' || servicios.some(q => q.vehiculoId === v.id && q.llegadaH <= datos.relojH && datos.relojH < q.finH)
   const enBase = datos.vehiculos.filter(v => v.estado === 'EN_BASE' || (v.estado == null && enReposo.has(v.id))).length
   const idsEnRuta = new Set(datos.flota.filter(v => v.enRuta).map(v => v.id))
-  const enRuta = datos.vehiculos.filter(v => v.estado === 'EN_RUTA' || (v.estado == null && idsEnRuta.has(v.id))).length
-  const enServicio = datos.vehiculos.filter(v => v.estado === 'EN_SERVICIO').length
+  const enRuta = datos.vehiculos.filter(v => !entregando(v) && (v.estado === 'EN_RUTA' || (v.estado == null && idsEnRuta.has(v.id)))).length
+  const enServicio = datos.vehiculos.filter(entregando).length
   const programados = datos.vehiculos.filter(v => v.estado === 'PROGRAMADA').length
   const intento = ctx.mapa?.ultimoIntento
   const parcial = intento?.veredicto?.startsWith('DEMANDA_PENDIENTE ') === true
@@ -168,9 +176,8 @@ export function MapaOperativo({ state, highlightOrderId, full = false, replanned
   const grupos = new Map(dibujables.map(v=>[String(v.id),[v]]))
   const unidadesDelGrupo=grupo?dibujables.filter(v=>grupo.split('-').includes(String(v.id))):[]
   const tipoAveria=(id:number)=>datos.incidencias.find(i=>i.tipo==='AVERIA'&&i.vehiculoId===id)?.tipoAveria
-  const colorAveria=(id:number)=>tipoAveria(id)===1?'text-orange-700':tipoAveria(id)===2?'text-red-800':tipoAveria(id)===3?'text-purple-900':'text-slate-600'
-  const fondoLuz=(luz:string)=>luz==='vacío'?'text-slate-600':luz==='verde'?'text-emerald-700':luz==='ámbar'?'text-amber-700':luz==='rojo'?'text-red-700':'text-slate-500'
-  return <div ref={area} className={`mapa-operativo ${full ? 'absolute inset-0' : 'relative min-h-[480px]'} overflow-hidden bg-[#eef2f1]`} onWheel={e => { e.preventDefault(); const rect = e.currentTarget.getBoundingClientRect(); zoom(Math.exp(-Math.max(-100,Math.min(100,e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?300:1)))*.002), { x: e.clientX - rect.left, y: e.clientY - rect.top }) }}
+  const fondoAveria=(id:number)=>FONDO_AVERIA[tipoAveria(id)??0]??'#475569'
+    return <div ref={area} className={`mapa-operativo ${full ? 'absolute inset-0' : 'relative min-h-[480px]'} overflow-hidden bg-[#eef2f1]`} onWheel={e => { e.preventDefault(); const rect = e.currentTarget.getBoundingClientRect(); zoom(Math.exp(-Math.max(-100,Math.min(100,e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?300:1)))*.002), { x: e.clientX - rect.left, y: e.clientY - rect.top }) }}
     onPointerDown={e => { if (e.button !== 0 || (e.target as HTMLElement).closest('button, [data-map-marker]')) return; encuadreLleno.current=false; arrastre.current = { x: e.clientX, y: e.clientY, origenX: camara.x, origenY: camara.y }; e.currentTarget.setPointerCapture(e.pointerId) }}
     onPointerMove={e => { const a = arrastre.current; if (!a) return; const rect = e.currentTarget.getBoundingClientRect(); setCamara(c => limitarCamara(a.origenX + e.clientX - a.x, a.origenY + e.clientY - a.y, c.escala, dimensiones.ancho,dimensiones.alto)) }}
     onPointerUp={() => { arrastre.current = null }} onPointerCancel={() => { arrastre.current = null }}>
@@ -211,13 +218,11 @@ export function MapaOperativo({ state, highlightOrderId, full = false, replanned
         const atenuada = (objetivo || rutaElegida != null || unidadSeleccionada != null) && !marcada
         return <g key={ru.id}>
         <title>{ru.tramoFisico?'Arista física confirmada':`Ruta ${ru.id}${ru.pendientePlan?' · pendiente de replanificación':''}${objetivo?.asociaciones.some(a=>a.rutaId===ru.id)?` · pedido ${objetivo.codigo}`:''}`}</title>
-        {pendiente.length>1&&<polyline vectorEffect="non-scaling-stroke" points={r(ru.porRecorrer??ru.puntos)} fill="none" stroke="white" strokeWidth={marcada?3.5:2.5} strokeLinecap="round" opacity={atenuada?0.3:0.85}/>}
-        <polyline vectorEffect="non-scaling-stroke" aria-label={ru.tramoFisico?'Tramo físico confirmado':`Ruta ${ru.id}`} points={r(ru.porRecorrer??ru.puntos)} fill="none" stroke={ru.pendientePlan?'#b45309':COLOR_TIPO[ru.tipo]} strokeWidth={marcada?2:ru.tramoFisico?1.4:1.2} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={ru.pendientePlan?'6 4':undefined} opacity={atenuada ? 0.2 : marcada ? 1 : 0.75} />
-        {!atenuada && pendiente.length > 1 && <polyline vectorEffect="non-scaling-stroke"
-          points={r(pendiente.slice(0, 2))} fill="none" stroke={ru.pendientePlan ? '#b45309' : COLOR_TIPO[ru.tipo]}
-          strokeWidth={marcada ? 2.4 : 1.6} strokeDasharray={ru.pendientePlan ? '6 4' : undefined}
-          strokeLinecap="round" opacity={1} />}
-        {ru.recorrido.length > 1 && <polyline vectorEffect="non-scaling-stroke" aria-label={`Recorrido de ruta ${ru.id}`} points={r(ru.recorrido)} fill="none" stroke={COLOR_TIPO[ru.tipo]} strokeWidth={marcada ? 1.6 : 1} strokeDasharray="4 4" opacity={atenuada?0.15:marcada?0.85:0.5}/>}
+        {/* JP 01/12: la ruta no cambia de color (sin marrón al replanificar); lo que falta se dibuja segmentado
+            y lo ya recorrido se borra. Solo al cerrar el periodo se muestran los recorridos para revisarlos. */}
+        {pendiente.length>1&&<polyline vectorEffect="non-scaling-stroke" points={r(pendiente)} fill="none" stroke="white" strokeWidth={marcada?3.5:2.4} strokeLinecap="round" opacity={atenuada?0.3:0.8}/>}
+        <polyline vectorEffect="non-scaling-stroke" aria-label={ru.tramoFisico?'Tramo físico confirmado':`Ruta ${ru.id}`} points={r(pendiente)} fill="none" stroke={COLOR_TIPO[ru.tipo]} strokeWidth={marcada?2.2:1.2} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="5 4" opacity={atenuada ? 0.2 : marcada ? 1 : 0.8} />
+        {cerrado && ru.recorrido.length > 1 && <polyline vectorEffect="non-scaling-stroke" aria-label={`Recorrido de ruta ${ru.id}`} points={r(ru.recorrido)} fill="none" stroke={COLOR_TIPO[ru.tipo]} strokeWidth={marcada ? 1.6 : 1} opacity={atenuada?0.15:marcada?0.85:0.45}/>}
       </g> })}
     </svg>
     {datos.incidencias.filter(i=>i.tipo==='BLOQUEO').flatMap(i=>extremosBloqueo(i.tramos).map(({x,y})=><span key={`aviso-bloqueo-${i.id}-${x}-${y}`} role="img" aria-label={`Extremo de bloqueo en (${x}, ${y})`} title={`${i.descripcion??'Tramo bloqueado'} · extremo (${x}, ${y})`} className="aviso-extremo-bloqueo absolute z-[2] flex size-6 items-center justify-center rounded-full border border-red-200 bg-white text-red-600 shadow-sm" style={pos(x,y,12)}><AlertTriangle className="size-4" aria-hidden="true"/></span>))}
@@ -225,7 +230,7 @@ export function MapaOperativo({ state, highlightOrderId, full = false, replanned
 
     {/* Almacenes: barra y % de stock disponible (el central es ilimitado) y unidades estacionadas en su base */}
     {almacenes.filter(a => ctx.filtros.luzAlmacen==='todos' || (a.central?'no disponible':a.pct==null?'no disponible':tonoStock(a.pct,u.stock).replace('ambar','ámbar'))===ctx.filtros.luzAlmacen).map(a => <button type="button" data-map-marker key={a.nombre} title={`${a.nombre} (${a.x},${a.y}) · ${a.central ? 'stock ilimitado' : a.pct == null ? 'stock no disponible' : `stock ${a.pct}%`}${onWarehouse ? ' · clic para ver detalle' : ''}`} onClick={() => {if(a.nombre===almacenMarcado){if(ctx.panelActivo==='almacenes')ctx.setPanelActivo(null);onWarehouse?.(null);return}ctx.setEnfoque({x:a.x,y:a.y,clave:Date.now()});ctx.setPanelActivo('almacenes');onWarehouse?.(a.nombre)}} className={`marcador-almacen absolute flex flex-col items-center ${onWarehouse ? 'cursor-pointer' : ''}`} style={pos(a.x, a.y)}>
-      <div className={`flex size-8 items-center justify-center border-2 border-white shadow-md ${a.nombre === almacenMarcado ? 'ring-4 ring-blue-500' : 'ring-1 ring-slate-300'} ${a.central ? 'bg-blue-700' : a.pct == null ? 'bg-slate-400' : CLASE_SEMAFORO[tonoStock(a.pct,u.stock)]} text-white`}><Warehouse className="size-4" /></div>
+      <div className={`flex size-8 items-center justify-center border-2 border-white shadow-md ${a.nombre === almacenMarcado ? 'ring-4 ring-blue-500 almacen-resaltado' : 'ring-1 ring-slate-300'} ${a.central ? 'bg-blue-700' : a.pct == null ? 'bg-slate-400' : CLASE_SEMAFORO[tonoStock(a.pct,u.stock)]} text-white`}><Warehouse className="size-4" /></div>
       {a.pct != null && <div className="mt-1 h-1.5 w-12 bg-white ring-1 ring-slate-300"><div className={`h-full ${CLASE_SEMAFORO[tonoStock(a.pct, u.stock)]}`} style={{ width: `${a.pct}%` }} /></div>}
       <span className="mt-1 block whitespace-nowrap bg-white/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 shadow-sm">{a.nombre} · {a.central ? <span className="text-blue-700">∞</span> : a.pct == null ? 'stock no disponible' : <span className={TEXTO_SEMAFORO[tonoStock(a.pct, u.stock)]}>stock {a.pct}%</span>}</span>
       {a.enBase > 0 && <span className="block whitespace-nowrap bg-white/90 px-1.5 text-[10px] font-semibold text-slate-500 shadow-sm">{a.enBase} UT en base</span>}
@@ -248,12 +253,13 @@ export function MapaOperativo({ state, highlightOrderId, full = false, replanned
             x:Math.max(6, Math.min((e.clientX || marcador.left)-mapa.left, mapa.width-220)),
             y:Math.max(6, Math.min((e.clientY || marcador.top)-mapa.top, mapa.height-200)),
           })
-        } : undefined} onClick={() => {if(unidadSeleccionada===v.id){ctx.setPanelActivo(null);onUnidad?.(null);return}const cercanas=unidadesEnPunto(dibujables,v.id,dimensiones.ancho,dimensiones.alto,camara.escala);if(cercanas.length>1){setGrupo(cercanas.map(q=>q.id).join('-'));return}ctx.setRutasConsulta([]);ctx.setRutaProducto(null);ctx.setPanelActivo('flota');onUnidad?.(v.id)}} title={unidades.map(q => `${q.codigo} · carga ${q.carga}/${q.capacidad} · ${estadoEnEspanol(q.estado)} · ${q.ocupacionPct == null ? 'ocupación no disponible' : `${q.ocupacionPct.toLocaleString('es-PE',{maximumFractionDigits:1})}% · ${luzOcupacion(q.ocupacionPct, q.capacidad, ctx.limites)}`}`).join('\n')} aria-label={unidades.length > 1 ? `${unidades.length} unidades cercanas. Abrir detalle de vehículos` : `${v.codigo} · carga ${v.carga}/${v.capacidad} · ${estadoEnEspanol(v.estado)} · ${categoria}`} className={`mx-auto flex min-h-6 min-w-6 items-center justify-center unidad-sin-fondo px-1 font-bold ${unidades.some(q => q.id === unidadSeleccionada) ? 'unidad-enfocada' : ''} ${unidades.length > 1 ? 'text-slate-700' : averiadas.has(v.id) ? colorAveria(v.id) : fondoLuz(categoria)}`}>
+        } : undefined} onClick={() => {if(unidadSeleccionada===v.id){ctx.setPanelActivo(null);onUnidad?.(null);return}const cercanas=unidadesEnPunto(dibujables,v.id,dimensiones.ancho,dimensiones.alto,camara.escala);if(cercanas.length>1){setGrupo(cercanas.map(q=>q.id).join('-'));return}ctx.setRutasConsulta([]);ctx.setRutaProducto(null);ctx.setPanelActivo('flota');onUnidad?.(v.id)}} title={unidades.map(q => `${q.codigo} · carga ${q.carga}/${q.capacidad} · ${estadoEnEspanol(q.estado)} · ${q.ocupacionPct == null ? 'ocupación no disponible' : `${q.ocupacionPct.toLocaleString('es-PE',{maximumFractionDigits:1})}% · ${luzOcupacion(q.ocupacionPct, q.capacidad, ctx.limites)}`}`).join('\n')} aria-label={unidades.length > 1 ? `${unidades.length} unidades cercanas. Abrir detalle de vehículos` : `${v.codigo} · carga ${v.carga}/${v.capacidad} · ${estadoEnEspanol(v.estado)} · ${categoria}`} style={{'--fondo-unidad':unidades.length > 1 ? '#334155' : averiadas.has(v.id) ? fondoAveria(v.id) : FONDO_LUZ[categoria] ?? '#94a3b8'} as CSSProperties} className={`mx-auto flex min-h-6 min-w-6 items-center justify-center unidad-solida px-1 font-bold text-white ${unidades.some(q => q.id === unidadSeleccionada) ? 'unidad-enfocada' : ''}`}>
           {unidades.length > 1 ? unidades.length : <Icono strokeWidth={1.35} className="size-4" style={{transform:giroIcono(v.direccion)}} />}
         </button>
-        {unidades.length === 1 && v.direccion != null && <span aria-label="Dirección del tramo" className="absolute left-full top-1/2 ml-0.5 leading-none text-blue-900" style={{ transform: `translateY(-50%) rotate(${v.direccion}deg)` }}>➜</span>}
+        {unidades.length === 1 && entregando(v) && !averiadas.has(v.id) && <span className="insignia-entrega" role="img" aria-label="Entregando productos" title="Entregando productos"><Package className="size-3" aria-hidden="true"/></span>}
+        {unidades.length === 1 && v.direccion != null && !entregando(v) && <span aria-label="Dirección del tramo" className="absolute left-full top-1/2 ml-0.5 leading-none text-blue-900" style={{ transform: `translateY(-50%) rotate(${v.direccion}deg)` }}>➜</span>}
         </div>
-        {averiasGrupo.length>0&&<div className="mt-1 flex flex-wrap justify-center gap-1" aria-label="Averías visibles">{averiasGrupo.map(q=><button key={q.id} onClick={()=>{if(unidadSeleccionada===q.id){ctx.setPanelActivo(null);onUnidad?.(null);return}ctx.setPanelActivo('flota');onUnidad?.(q.id)}} title={`${q.codigo} · avería tipo ${tipoAveria(q.id)??'desconocido'}`} aria-label={`Enfocar avería tipo ${tipoAveria(q.id)??'desconocido'} de ${q.codigo}`} className={`flex min-h-6 items-center gap-1 rounded border-2 border-white px-1 text-[10px] font-bold text-white shadow ring-1 ring-slate-900 ${colorAveria(q.id)}`}><Wrench className="size-3"/>A{tipoAveria(q.id)??'?'}{unidades.length>1?` ${q.codigo}`:''}</button>)}</div>}
+        {averiasGrupo.length>0&&<div className="mt-1 flex flex-wrap justify-center gap-1" aria-label="Averías visibles">{averiasGrupo.map(q=><button key={q.id} onClick={()=>{if(unidadSeleccionada===q.id){ctx.setPanelActivo(null);onUnidad?.(null);return}ctx.setPanelActivo('flota');onUnidad?.(q.id)}} title={`${q.codigo} · avería tipo ${tipoAveria(q.id)??'desconocido'}`} aria-label={`Enfocar avería tipo ${tipoAveria(q.id)??'desconocido'} de ${q.codigo}`} style={{'--fondo-unidad':fondoAveria(q.id)} as CSSProperties} className="insignia-averia flex min-h-6 items-center gap-1 rounded border-2 border-white px-1 text-[10px] font-bold text-white shadow ring-1 ring-slate-900"><Wrench className="size-3"/>A{tipoAveria(q.id)??'?'}{unidades.length>1?` ${q.codigo}`:''}</button>)}</div>}
         <span className={`etiqueta-unidad block whitespace-nowrap bg-white/95 px-2 py-1 text-[11px] font-bold shadow-sm ${unidades.length > 1 ? 'text-slate-700' : categoria === 'verde' ? 'text-emerald-700' : categoria === 'ámbar' ? 'text-amber-700' : categoria === 'rojo' ? 'text-red-700' : 'text-slate-600'}`}>{unidades.length > 1 ? 'Unidades' : `${v.codigo} · ${v.ocupacionPct == null ? '—' : `${v.ocupacionPct.toLocaleString('es-PE',{maximumFractionDigits:1})}%`}`}</span>
         {unidades.length===1&&<span className={`detalle-unidad ${unidadSeleccionada===v.id?'seleccionada':''}`}>{estadoEnEspanol(v.estado)} · {v.carga}/{v.capacidad} productos</span>}
       </div>
@@ -289,8 +295,8 @@ export function MapaOperativo({ state, highlightOrderId, full = false, replanned
 const Cuadricula=memo(function Cuadricula(){
  const W=700,H=500
  return <g aria-hidden="true"><rect width={W} height={H} fill="#eef2f1"/>
-      {Array.from({ length: 71 }, (_, x) => <path key={`x${x}`} d={`M${x / 70 * W} 0V${H}`} stroke={x % 10 === 0 ? '#9fb0b8' : '#d5dde0'} strokeWidth={x % 10 === 0 ? 1.1 : .5} />)}
-      {Array.from({ length: 51 }, (_, y) => <path key={`y${y}`} d={`M0 ${H - y / 50 * H}H${W}`} stroke={y % 10 === 0 ? '#9fb0b8' : '#d5dde0'} strokeWidth={y % 10 === 0 ? 1.1 : .5} />)}
+      {Array.from({ length: 71 }, (_, x) => <path key={`x${x}`} d={`M${x / 70 * W} 0V${H}`} stroke={x % 10 === 0 ? '#7f939c' : '#b8c6cc'} strokeWidth={x % 10 === 0 ? 1.2 : .6} />)}
+      {Array.from({ length: 51 }, (_, y) => <path key={`y${y}`} d={`M0 ${H - y / 50 * H}H${W}`} stroke={y % 10 === 0 ? '#7f939c' : '#b8c6cc'} strokeWidth={y % 10 === 0 ? 1.2 : .6} />)}
       {[0, 10, 20, 30, 40, 50, 60, 70].map(x => <text key={x} x={x / 70 * W + 4} y={H - 8} fill="#475569" fontSize="12" fontWeight="700" style={{ paintOrder: 'stroke', stroke: '#ffffff', strokeWidth: 3 }}>{x}</text>)}
       {[0, 10, 20, 30, 40, 50].map(y => <text key={y} x="8" y={H - y / 50 * H - 6} fill="#475569" fontSize="12" fontWeight="700" style={{ paintOrder: 'stroke', stroke: '#ffffff', strokeWidth: 3 }}>{y}</text>)}
  </g>

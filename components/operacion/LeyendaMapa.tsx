@@ -28,14 +28,14 @@ export function LeyendaMapa({full,real,incident,averia=false,collapse,buscado}:{
      <div className="leyenda-niveles"><Nivel color="#64748b" nombre="Vacío" rango="0 %"/><Nivel color="#059669" nombre="Baja" rango={`> 0 a < ${ctx.limites.verde} %`}/><Nivel color="#d97706" nombre="Media" rango={`${ctx.limites.verde} a < ${ctx.limites.rojo} %`}/><Nivel color="#dc2626" nombre="Alta" rango={`≥ ${ctx.limites.rojo} %`}/></div>
     </Bloque>
     <Bloque titulo="Rutas" icono={<Route className="size-4"/>}>
-     <div className="leyenda-lineas"><div><i style={{borderColor:'#2563eb'}}/><Car className="size-3.5"/><span>Auto</span></div><div><i style={{borderColor:'#7c3aed'}}/><Motorbike className="size-3.5"/><span>Moto</span></div><div><i style={{borderColor:'#0f9f8d'}}/><Bike className="size-3.5"/><span>Bicicleta</span></div><div><i className="recorrido"/><span>Recorrido</span></div><div><i className="pendiente"/><span>Replanificando</span></div></div>
+     <div className="leyenda-lineas"><div><i className="por-recorrer" style={{borderColor:'#2563eb'}}/><Car className="size-3.5"/><span>Auto</span></div><div><i className="por-recorrer" style={{borderColor:'#7c3aed'}}/><Motorbike className="size-3.5"/><span>Moto</span></div><div><i className="por-recorrer" style={{borderColor:'#0f9f8d'}}/><Bike className="size-3.5"/><span>Bicicleta</span></div><div><span className="leyenda-nota-ruta">Tramo por recorrer; lo recorrido se borra</span></div></div>
     </Bloque>
     <Bloque titulo="Pedidos (margen)" icono={<Package className="size-4"/>}>
      <div className="leyenda-niveles"><Nivel color="#059669" nombre="Holgado" rango={`≥ ${u.pedido.verde} h`}/><Nivel color="#d97706" nombre="Justo" rango={`${u.pedido.rojo} a < ${u.pedido.verde} h`}/><Nivel color="#dc2626" nombre="Crítico" rango={`< ${u.pedido.rojo} h`}/></div>
      {buscado&&<div className="leyenda-ejemplo"><span className="simbolo-seleccion"/><span>Seleccionado</span></div>}
     </Bloque>
    </div>
-   <section className="leyenda-incidencias"><h3><Wrench className="size-4"/>Incidencias</h3><div className="leyenda-eventos"><span><i className="simbolo-bloqueo"/>Tramo bloqueado</span><span><b className="averia-uno">A1</b>Avería tipo 1</span><span><b className="averia-dos">A2</b>Avería tipo 2</span><span><b className="averia-tres">A3</b>Avería tipo 3</span>{collapse&&<span><i className="punto-colapso"/>Pedido del colapso</span>}</div></section>
+   <section className="leyenda-incidencias"><h3><Wrench className="size-4"/>Incidencias</h3><div className="leyenda-eventos"><span><i className="simbolo-bloqueo"/>Tramo bloqueado</span><span><b className="averia-uno">A1</b>Avería tipo 1</span><span><b className="averia-dos">A2</b>Avería tipo 2</span><span><b className="averia-tres">A3</b>Avería tipo 3</span><span><b className="insignia-entrega leyenda-insignia"><Package className="size-3"/></b>Entregando</span>{collapse&&<span><i className="punto-colapso"/>Pedido del colapso</span>}</div></section>
   </div>
  </section>
 }

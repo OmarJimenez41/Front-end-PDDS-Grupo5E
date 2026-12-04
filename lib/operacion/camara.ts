@@ -13,6 +13,15 @@ export function centrarCamara(c: Camara, punto: { x: number; y: number }, ancho:
   const escala = Math.max(2, c.escala)
   return limitarCamara(ancho / 2 - punto.x / 70 * ancho * escala, alto / 2 - (1 - punto.y / 50) * alto * escala, escala, ancho, alto)
 }
+/**
+ * Ubica un punto sin cambiar el zoom (JP 03/12: cambiar la escala desubica al usuario).
+ * Si el punto ya está a la vista no mueve nada; si no, desplaza el mapa para centrarlo.
+ */
+export function ubicarCamara(c: Camara, punto: { x: number; y: number }, ancho: number, alto: number): Camara {
+  const px = c.x + punto.x / 70 * ancho * c.escala, py = c.y + (1 - punto.y / 50) * alto * c.escala, margen = 40
+  if (px >= margen && px <= ancho - margen && py >= margen && py <= alto - margen) return c
+  return limitarCamara(ancho / 2 - punto.x / 70 * ancho * c.escala, alto / 2 - (1 - punto.y / 50) * alto * c.escala, c.escala, ancho, alto)
+}
 
 /** Fill the viewport with uniform geographic scale; keep the same geographic center. */
 export function llenarCamara(ancho:number,alto:number,visorAncho:number,visorAlto:number):Camara{
