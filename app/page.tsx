@@ -284,22 +284,15 @@ function GestionIncidencias({ mapa, mapaActual, escenarioId, hora, onCambio, onC
 // Pestañas de escenario del operador: mismo aspecto que las pestañas principales (Nav). Mientras corre o se revisa
 // una simulación, las otras pestañas quedan bloqueadas: para salir está «Detener y volver» o «Cerrar simulación».
 // Contenido de la pestaña elegida: el día a día no se inicia (siempre está activo); cada simulación se configura e inicia
-function ScenarioSelect({scenario,onStart,inicio,onInicio}:{scenario:Scenario;onStart:(tipo:SimType,start:string,velocidad:number)=>Promise<void>;inicio:string;onInicio:(v:string)=>void}){
- const [velocidad, setVelocidad] = useState(1)
+function ScenarioSelect({scenario,onStart,inicio,onInicio}:{scenario:Scenario;onStart:(tipo:SimType,start:string)=>Promise<void>;inicio:string;onInicio:(v:string)=>void}){
  const ctx=useV9(),start=inicio,setStart=onInicio,[starting,setStarting]=useState(false),[error,setError]=useState(''),[coverage,setCoverage]=useState<Cobertura|null>(null),[revision,setRevision]=useState(0)
  useEffect(()=>{const actualizar=()=>setRevision(n=>n+1);window.addEventListener('paqrap:datos-actualizados',actualizar);return()=>window.removeEventListener('paqrap:datos-actualizados',actualizar)},[])
  useEffect(()=>{if(scenario==='day'||!start)return;let vivo=true;setCoverage(null);const t=setTimeout(()=>{validarCobertura(start).then(c=>{if(vivo){setCoverage(c);setError('')}}).catch(e=>{if(vivo)setError(mensajeError(e))})},300);return()=>{vivo=false;clearTimeout(t)}},[scenario,start,revision])
- const iniciar=async()=>{setStarting(true);setError('');try{await onStart(scenario as SimType,start,velocidad)}catch(e){setError(mensajeError(e))}finally{setStarting(false)}}
+ const iniciar=async()=>{setStarting(true);setError('');try{await onStart(scenario as SimType,start)}catch(e){setError(mensajeError(e))}finally{setStarting(false)}}
  if(scenario==='day')return <section className="rounded-xl bg-blue-50 p-3 text-xs leading-relaxed text-slate-600"><h3 className="font-bold text-slate-900">Operación día a día</h3><p className="mt-1">Sigue los pedidos registrados en tiempo real. Usa Flota, Almacenes, Envíos e Incidencias para consultar y operar.</p></section>
  const bloqueado=starting||!start||!coverage||coverage.archivos.length===0||(scenario==='five'&&coverage.faltantes.length>0)
  return <section className="space-y-4 text-xs"><div><h3 className="text-base font-bold">{scenario==='five'?'Simulación de cinco días':'Hasta el colapso'}</h3><p className="mt-1 leading-relaxed text-slate-500">{scenario==='five'?'El servidor consume el periodo elegido y conserva el reporte final.':'Finaliza al producirse un colapso operativo; la falta de datos se informa como un motivo distinto.'}</p></div>
  <label className="block font-semibold">Fecha y hora de inicio<input type="datetime-local" step="60" className="mt-1 block w-full rounded-xl border p-2.5 font-normal" value={start} onChange={e=>setStart(e.target.value)}/></label>
- <label className="block font-semibold">
-   Velocidad de simulación
-   <select className="mt-1 block w-full rounded-xl border p-2.5 font-normal" value={velocidad} disabled={starting} onChange={e => setVelocidad(Number(e.target.value))}>
-     {[1, 2, 4, 6, 8].map(valor => <option key={valor} value={valor}>{valor}×{valor === 1 ? ' (normal)' : ''}</option>)}
-   </select>
- </label>
  <p className="text-slate-500">{scenario==='five'?`Fin del periodo: ${start?cincoDiasDespues(start):'—'}`:'El colapso no tiene fecha de fin predefinida. El servidor controla el ritmo de ejecución.'}</p>
  <div className={`rounded-xl border p-3 leading-relaxed ${coverage?.faltantes.length?'border-amber-200 bg-amber-50 text-amber-900':'border-slate-200 bg-slate-50 text-slate-600'}`}><h4 className="font-bold">Cobertura de datos</h4>{!coverage?<p>Comprobando archivos del periodo…</p>:<><p>{coverage.archivos.join(' + ')||'No hay ventas disponibles para este periodo. Revisa Preparar → Archivos.'}</p><p>{coverage.pedidos.toLocaleString('es-PE')} pedidos en los primeros cinco días · {coverage.lineasInvalidas} líneas inválidas</p>{coverage.faltantes.length>0&&<p className="mt-1 font-semibold">Faltan: {coverage.faltantes.join(', ')}</p>}<p>Bloqueos planificados: {coverage.bloqueos??0}</p></>}<p className="mt-1 text-[11px]">Los archivos del periodo se administran en Preparar → Archivos.</p></div>
  <button onClick={()=>void iniciar()} disabled={bloqueado} className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-3 font-bold text-white disabled:cursor-not-allowed disabled:bg-slate-300"><Play className="size-4"/>{starting?'Iniciando…':scenario==='five'?'Iniciar simulación de cinco días':'Iniciar simulación hasta el colapso'}</button><p role="alert" className="text-red-700">{error}</p></section>
@@ -361,10 +354,10 @@ function Operator({ abrirControl=false, inicioPendiente, setInicioPendiente, sce
     ocupado: ocupado => { setSimBusy(ocupado); if (ocupado) setSimMsg('') },
   })
   const cambiarEscenario = (s: Scenario) => { invalidarSim(); setReplanned(false); setHighlightOrderId(null); setScenario(s); setState(s === 'day' ? 'running' : 'idle') }
-  const startSim = async (tipo: SimType, start: string, velocidad: number) => {
+  const startSim = async (tipo: SimType, start: string) => {
     invalidarSim(); const version = generaciones.actual()
     setInicioPendiente(true)
-    try {await respuestaVigente(tipo === 'five' ? iniciarCincoDias(start, undefined, velocidad) : iniciarColapso(start, undefined, velocidad), generaciones, version, v => { setSim(v); setReplanned(false); setState('running');setPanel(false) })}finally{setInicioPendiente(false)}
+    try {await respuestaVigente(tipo === 'five' ? iniciarCincoDias(start) : iniciarColapso(start), generaciones, version, v => { setSim(v); setReplanned(false); setState('running');setPanel(false) })}finally{setInicioPendiente(false)}
   }
   // Al colapsar se resalta el pedido causante en el mapa
   const causante = sim?.colapso?.pedido?.codigo
