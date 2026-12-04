@@ -3,7 +3,7 @@ import { createContext, useState, useContext, useEffect, useRef, type ReactNode 
 import { confirmarMapa, confirmarMovimiento } from '../../lib/operacion/latencia'
 import { filtrosIniciales, limitesFlota, type FiltrosV9 } from '../../lib/operacion/mejorasV9'
 import type { InstantaneaOperacion, UnidadesOperacion, RutaPlan } from '../../lib/api/operacion'
-const panelesIzquierdos = ['registro', 'gestionar-incidencias', 'incidencias', 'estado', 'datos', 'catalogo'] as const
+const panelesIzquierdos = ['gestionar-incidencias', 'incidencias', 'estado', 'datos', 'catalogo'] as const
 type PanelIzquierdo = typeof panelesIzquierdos[number]
 export type PanelActivo='flota'|'almacenes'|'envios'|'reportes'|'indicadores'|PanelIzquierdo|null
 type ConsultaEnvios = {vehiculoId:number} | {almacenCodigo:string;vista:'todos'|'entregadas'}

@@ -357,8 +357,11 @@ export async function consultarMapa(escenarioId: number): Promise<MapaDatos> {
 const json = (cuerpo: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) })
 /** Reloj del escenario tal cual lo da el back-end: redondearlo puede dejarlo un instante en el pasado, que el back-end rechaza. */
 const relojActual = async (escenarioId: number) => (await consultarEstado(escenarioId)).relojH
-/** Código corto y único, p. ej. «REG-MGX3K2»: el back-end exige código por pedido y por cliente. */
-const codigoNuevo = (prefijo: string) => `${prefijo}-${Date.now().toString(36).toUpperCase()}`
+/** 112 bits de entropía entre pestañas y dispositivos. El prefijo y el código caben en 32 caracteres. */
+const codigoNuevo = (prefijo: 'CLI' | 'REG') => {
+  const aleatorio = Array.from(crypto.getRandomValues(new Uint8Array(14)), byte => byte.toString(16).padStart(2, '0'))
+  return prefijo + '-' + aleatorio.join('').toUpperCase()
+}
 
 interface Cliente { id: number; codigo: string; nombre: string }
 

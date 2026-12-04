@@ -1276,8 +1276,8 @@
 .barra-izquierda .rotulo-menu{margin:8px 0 2px;padding-top:6px;border-top:1px solid #e5edf2;text-align:center;font-size:8px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8}
 .barra-izquierda .navegacion-escenarios{position:static!important;display:flex;flex-direction:column;width:100%!important;height:auto;gap:2px;padding:0!important;border:0!important;background:transparent!important;backdrop-filter:none}
 .barra-izquierda .rotulo-escenarios,.barra-izquierda .ayuda-escenarios{display:none}
-.barra-izquierda .navegacion-escenarios>button,.barra-izquierda .vistas-trabajo-derecha>button,.preparacion-menu>button,.preparacion-menu .accion-parametros{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%!important;min-height:46px;height:auto!important;padding:5px 2px!important;border:1px solid transparent!important;border-radius:8px!important;background:transparent!important;box-shadow:none!important;font-size:9px!important;font-weight:500;color:#475569;text-align:center;line-height:1.15}
-.barra-izquierda .navegacion-escenarios>button:hover,.barra-izquierda .vistas-trabajo-derecha>button:hover,.preparacion-menu>button:hover,.preparacion-menu .accion-parametros:hover{background:#f0f7fa!important;color:#0e7490}
+.barra-izquierda .navegacion-escenarios>button,.barra-izquierda .vistas-trabajo-derecha>button,.preparacion-menu>button,.preparacion-menu>a,.preparacion-menu .accion-parametros{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%!important;min-height:46px;height:auto!important;padding:5px 2px!important;border:1px solid transparent!important;border-radius:8px!important;background:transparent!important;box-shadow:none!important;font-size:9px!important;font-weight:500;color:#475569;text-align:center;line-height:1.15}
+.barra-izquierda .navegacion-escenarios>button:hover,.barra-izquierda .vistas-trabajo-derecha>button:hover,.preparacion-menu>button:hover,.preparacion-menu>a:hover,.preparacion-menu .accion-parametros:hover{background:#f0f7fa!important;color:#0e7490}
 .barra-izquierda .navegacion-escenarios>button[aria-current=page],.barra-izquierda .vistas-trabajo-derecha>button[aria-pressed=true],.preparacion-menu>button[aria-pressed=true]{border-color:#5fa6bd!important;background:#0891b20d!important;color:#0e7490;font-weight:650}
 .barra-izquierda .navegacion-escenarios>button svg,.barra-izquierda .vistas-trabajo-derecha>button svg,.preparacion-menu svg{width:17px;height:17px;margin:0!important}
 .barra-izquierda .vistas-trabajo-derecha{display:flex;flex-direction:column;padding:0;border:0;gap:2px}
@@ -1319,8 +1319,6 @@
 .panel-lateral-con-cabecera { overflow: hidden; }
 .panel-lateral-con-cabecera > div:last-child { overscroll-behavior: contain; }
 .panel-lateral-izquierdo :is(input, select) { min-width: 0; max-width: 100%; }
-.panel-lateral-izquierdo > .registro-tarjeta { flex: none; border: 0; }
-.panel-lateral-izquierdo > .registro-cola { border-top: 1px solid #e2e8f0; border-radius: 0; }
 .detalle-almacen-consulta { left: calc(var(--margen-mapa-izquierdo) + 12px); }
 
 @media (max-width: 760px) {

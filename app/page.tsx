@@ -1,9 +1,11 @@
 'use client'
 
+import Link from 'next/link'
 import { createPortal } from 'react-dom'
 import { Fragment, type ReactNode, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Bike, Motorbike, CalendarDays, Car, Check, ChevronDown, Clock, Gauge, Play, Upload, ChevronLeft, FileText, MapPin, Navigation, Package, PanelLeftOpen, Search, Settings2, Truck, Warehouse, Wrench, X } from 'lucide-react'
-import { type EstadoPedido, type MapaDatos, type PedidoRastreo, type TipoVehiculo, type Pedido, type Tramo, type Umbrales, UMBRALES_PEDIDO, datosMapa, agruparPosiciones, direccionEn, consultarPedidos, semaforo, levantarIncidencia, listarSimulaciones, registrarAveria, registrarBloqueo, registrarPedido, tramosEntre } from '@/lib/api/operacion'
+import { AlertTriangle, Bike, Motorbike, CalendarDays, Car, Check, Clock, Gauge, Play, Upload, ChevronLeft, FileText, MapPin, Navigation, Package, PanelLeftOpen, Search, Settings2, Truck, Warehouse, Wrench, X } from 'lucide-react'
+import { type MapaDatos, type PedidoRastreo, type TipoVehiculo, type Pedido, type Tramo, type Umbrales, UMBRALES_PEDIDO, datosMapa, agruparPosiciones, direccionEn, consultarPedidos, semaforo, levantarIncidencia, listarSimulaciones, registrarAveria, registrarBloqueo, tramosEntre } from '@/lib/api/operacion'
+import { ETIQUETA_ESTADO, fechaDesdeBase } from '@/lib/operacion/formatos'
 import { useOperacion } from '@/lib/operacion/useOperacion'
 import { consultarEstadoSeleccionado, etiquetaEstadoEscenario } from '@/lib/operacion/estadoEscenario'
 import { crearGeneraciones, regresarDeSimulacion, respuestaVigente, sondearSerial } from '@/lib/operacion/simulacionControl'
@@ -43,7 +45,6 @@ const cincoDiasDespues = (inicio: string) => { const [f, h] = inicio.split('T');
 /** Horas decimales del reloj del back-end como «día N · hh:mm» (hora 0 = 00:00 del día 1). */
 const horaSimulada = (h: number) => { const m = Math.round(h * 60); return `día ${Math.floor(m / 1440) + 1} · ${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
 /** Horas del escenario como fecha de calendario, a partir de la fecha base de la simulación. */
-const fechaDesdeBase = (base: string, h: number) => { const [a, m, d] = base.split('-').map(Number); const t = new Date(Date.UTC(a, m - 1, d) + Math.round(h * 60) * 60000); const p = (n: number) => String(n).padStart(2, '0'); return `${p(t.getUTCDate())}/${p(t.getUTCMonth() + 1)}/${t.getUTCFullYear()} · ${p(t.getUTCHours())}:${p(t.getUTCMinutes())}` }
 const duracion = (seg: number) => { const s = Math.max(0, Math.floor(seg)); const p = (n: number) => String(n).padStart(2, '0'); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}` }
 /** Estimación del tiempo real ejecutado según el reloj del back-end (horas simuladas ÷ ritmo); solo sirve de punto de partida. */
 const tiempoReal = (sim: VistaSimulacion) => sim.simulacion.factor > 0 ? (sim.simulacion.relojH - sim.simulacion.inicioH) * 3600 / sim.simulacion.factor : 0
@@ -72,108 +73,21 @@ const TAB = 'flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-bold 
 const TAB_ON = 'border-blue-600 bg-white text-blue-700'
 const TAB_OFF = 'border-transparent text-slate-500 hover:text-slate-800'
 
-function BotonRegistroPedidos(){
- const ctx=useV9()
- const [destino,setDestino]=useState<HTMLElement|null>(null)
- useEffect(()=>setDestino(document.getElementById('vistas-laterales')),[])
- const abierto=ctx.panelActivo==='registro'
- const contenido=<nav className="preparacion-menu" aria-label="Registro de pedidos"><button type="button" aria-label="Registrar pedidos" title="Registrar pedidos" aria-pressed={abierto} onClick={()=>ctx.setPanelActivo(abierto?null:'registro')}><FileText strokeWidth={1.6} aria-hidden="true"/><span>Pedidos</span></button></nav>
- return destino?createPortal(contenido,destino):null
+function BotonRegistroPedidos({ escenarioId }: { escenarioId: number | null }) {
+  const [destino, setDestino] = useState<HTMLElement | null>(null)
+  useEffect(() => setDestino(document.getElementById('vistas-laterales')), [])
+  if (!destino) return null
+  const href = escenarioId == null ? '/pedidos' : '/pedidos?escenario=' + escenarioId
+  return createPortal(
+    <nav className="preparacion-menu" aria-label="Registro de pedidos">
+      <Link href={href} aria-label="Registrar pedidos" title="Registrar pedidos" target="_blank" rel="noopener">
+        <FileText strokeWidth={1.6} aria-hidden="true" /><span>Pedidos</span>
+      </Link>
+    </nav>,
+    destino,
+  )
 }
 
-// La cola y la confirmación proceden del servidor.
-function Registrar({ escenarioId, disponible, rastreo, hora, onRegistrado, historialDesactualizado, motivoNoDisponible, onCerrar }: { onCerrar: () => void; motivoNoDisponible?:string; escenarioId: number | null; disponible: boolean; rastreo: PedidoRastreo[] | null; hora: (h: number) => string; onRegistrado: () => void; historialDesactualizado: boolean }) {
-  const vacio = { customer: '', x: '', y: '', units: '', delivery: 'Regular' as 'Regular' | 'Priorizada', hours: '36' }
-  const [form, setForm] = useState(vacio)
-  const [message, setMessage] = useState<{ ok: boolean; texto: string } | null>(null)
-  const [enviando, setEnviando] = useState(false)
-  const [verPedidos, setVerPedidos] = useState(false)
-  const real = escenarioId != null && disponible
-  const [propios, setPropios] = useState<Pedido[] | null>(null)
-  const [errorPropios, setErrorPropios] = useState('')
-  const [recarga, setRecarga] = useState(0)
-  useEffect(() => {
-    setPropios(null); setErrorPropios('')
-    if (escenarioId == null || rastreo) return
-    let activo = true
-    const abort = new AbortController()
-    let timer: ReturnType<typeof setTimeout>
-    const cargar = async () => {
-      try { const ps = await consultarPedidos(escenarioId, abort.signal); if (activo) { setPropios(ps); setErrorPropios('') } }
-      catch (e) { if (activo) setErrorPropios(mensajeError(e)) }
-      if (activo) timer = setTimeout(cargar, 10000)
-    }
-    void cargar()
-    return () => { activo = false; abort.abort(); clearTimeout(timer) }
-  }, [escenarioId, rastreo == null, recarga])
-  const update = (key: string, value: string) => setForm(f => ({ ...f, [key]: value, ...(key === 'delivery' ? { hours: value === 'Regular' ? '36' : f.hours === '36' ? '4' : f.hours } : {}) }))
-  const error = (texto: string) => setMessage({ ok: false, texto })
-  const submit = async () => {
-    if (!form.customer.trim() || !form.x || !form.y || !form.units) return error('Completa cliente, coordenadas y unidades.')
-    const x = Number(form.x), y = Number(form.y), u = Number(form.units)
-    if (!Number.isInteger(x) || x < 0 || x > 70) return error('X debe ser un número entero entre 0 y 70 km.')
-    if (!Number.isInteger(y) || y < 0 || y > 50) return error('Y debe ser un número entero entre 0 y 50 km.')
-    if (!Number.isInteger(u) || u <= 0) return error('Las unidades deben ser un número entero mayor que 0.')
-    if (form.delivery === 'Priorizada' && !['4', '8', '12', '18'].includes(form.hours)) return error('Un pedido priorizado tiene plazo de 4, 8, 12 o 18 h.')
-    if (!real) return error('No hay una operación disponible. Reintenta la conexión antes de registrar.')
-    setEnviando(true); setMessage(null)
-    try {
-      const p = await registrarPedido(escenarioId!, { cliente: form.customer, x, y, cantidad: u, tipo: form.delivery === 'Regular' ? 'REGULAR' : 'PRIORIZADO', plazoHoras: Number(form.hours) })
-      setForm(vacio); setMessage({ ok: true, texto: `Pedido ${p.codigo} registrado · ingreso ${hora(p.horaIngresoH)} · fecha límite ${hora(p.fechaLimiteH)}. Entra en el siguiente plan.` })
-      onRegistrado(); setRecarga(n => n + 1)
-    } catch (e) { error(mensajeError(e)) } finally { setEnviando(false) }
-  }
-  const label = 'flex flex-col gap-2 text-xs font-semibold text-slate-600'
-  const input = 'border border-slate-200 px-3 py-2.5 text-sm font-normal'
-  // Cola real del escenario, con los pedidos más recientes primero.
-  const fuente = rastreo ?? propios?.map(q => ({ id: q.id, codigo: q.codigo, x: q.posX, y: q.posY, cantidad: q.cantidad, tipo: q.tipo, horaIngresoH: q.horaIngresoH, fechaLimiteH: q.fechaLimiteH, estado: q.estado })) ?? null
-  const cola = fuente ? [...fuente].sort((a, b) => b.horaIngresoH - a.horaIngresoH) : null
-  return <section className="panel-lateral-izquierdo registrador-contenido" aria-label="Registro de pedidos">
-    <section className="registro-tarjeta relative">
-      <button type="button" onClick={onCerrar} aria-label="Cerrar registro de pedidos" title="Cerrar registro de pedidos" className="absolute right-3 top-3 rounded-lg p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600"><X className="size-4" aria-hidden="true" /></button>
-      <p className="text-[10px] font-bold uppercase tracking-widest text-blue-600">Registrador de pedidos</p>
-      <h2 className="mt-1 pr-8 text-lg font-bold">Registro de operación día a día</h2>
-      <p className="mt-1 text-xs text-slate-500">La fecha y hora de ingreso se asignan automáticamente al confirmar.</p>
-      {!real && <p className="mt-3 border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">{motivoNoDisponible??'No se pueden registrar pedidos hasta recuperar la conexión.'}</p>}
-      <div className="registro-formulario">
-        <label className={`${label} registro-cliente`}>Cliente<input value={form.customer} onChange={e => update('customer', e.target.value)} className={input} placeholder="Nombre completo" /></label>
-        <label className={label}>Coordenada X<input type="number" value={form.x} onChange={e => update('x', e.target.value)} className={input} placeholder="0–70 km" /></label>
-        <label className={label}>Coordenada Y<input type="number" value={form.y} onChange={e => update('y', e.target.value)} className={input} placeholder="0–50 km" /></label>
-        <label className={label}>Unidades de P<input type="number" value={form.units} onChange={e => update('units', e.target.value)} className={input} /></label>
-        <label className={label}>Tipo de entrega<select value={form.delivery} onChange={e => update('delivery', e.target.value)} className="border border-slate-200 px-3 py-2.5 text-sm"><option>Regular</option><option>Priorizada</option></select></label>
-        {form.delivery === 'Priorizada'
-          ? <label className={label}>Plazo<select value={form.hours} onChange={e => update('hours', e.target.value)} className="border border-slate-200 px-3 py-2.5 text-sm"><option value="4">4 horas</option><option value="8">8 horas</option><option value="12">12 horas</option><option value="18">18 horas</option></select></label>
-          : <div className="flex flex-col justify-end gap-2 text-xs font-semibold text-slate-600"><span>Plazo automático</span><div className="border border-slate-100 bg-slate-50 px-3 py-2.5 text-sm">36 horas</div></div>}
-      </div>
-      <div className="registro-acciones flex flex-wrap items-center gap-3">
-        <button onClick={submit} disabled={enviando || !real} className={`px-5 py-2.5 text-sm font-bold text-white ${enviando || !real ? 'cursor-not-allowed bg-slate-400' : 'bg-blue-700'}`}>{enviando ? 'Registrando…' : 'Registrar pedido'}</button>
-        <button type="button" aria-expanded={verPedidos} aria-controls="cola-pedidos-registro" onClick={()=>setVerPedidos(v=>!v)} className="inline-flex items-center gap-2 bg-blue-700 px-5 py-2.5 text-sm font-bold text-white"><Package className="size-4" aria-hidden="true"/>Pedidos registrados{cola ? ` (${cola.length})` : ''}<ChevronDown className={`size-4 transition-transform ${verPedidos ? 'rotate-180' : ''}`} aria-hidden="true"/></button>
-        {message && <span role={message.ok ? 'status' : 'alert'} className={`text-xs font-semibold ${message.ok ? 'text-emerald-700' : 'text-red-700'}`}>{message.texto}</span>}
-      </div>
-    </section>
-    <section id="cola-pedidos-registro" hidden={!verPedidos} className="registro-tarjeta registro-cola">
-      <div className="flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Pedidos registrados</p><h2 className="mt-1 text-lg font-bold">Cola de pedidos {cola ? `(${cola.length})` : ''}</h2></div><Package className="size-5 text-slate-400" /></div>
-      <div className="registro-cola-contenido">
-        {historialDesactualizado && rastreo && <p role="status" className="mb-2 text-xs text-amber-800">Último historial conocido; no se pudo actualizar.</p>}
-        {errorPropios && !rastreo && <p role="status" className="mb-2 text-xs text-amber-800">{propios ? 'Últimos pedidos conocidos; actualización fallida.' : 'Historial no disponible.'} {errorPropios}</p>}
-        {cola == null
-          ? <p className="registro-cola-vacia">{real ? 'Cargando pedidos…' : 'Pedidos no disponibles.'}</p>
-          : cola.length === 0
-            ? <p className="registro-cola-vacia">Todavía no hay pedidos. Los nuevos registros aparecerán aquí.</p>
-            : <ol className="registro-pedidos" aria-label="Pedidos registrados">{cola.map(o => <li key={o.id} className="registro-pedido">
-                <div className="registro-pedido-cabecera"><strong>{o.codigo}</strong><span className={`registro-estado registro-estado-${o.estado.toLowerCase()}`}>{ETIQUETA_ESTADO[o.estado] ?? o.estado}</span></div>
-                <p className="registro-pedido-resumen">Destino ({o.x}, {o.y}) km <span>·</span> {o.cantidad} unidades <span>·</span> {o.tipo === 'PRIORIZADO' ? 'Priorizada' : 'Regular'} · {Math.round(o.fechaLimiteH - o.horaIngresoH)} h</p>
-                <dl className="registro-pedido-fechas"><div><dt>Ingreso</dt><dd>{hora(o.horaIngresoH)}</dd></div><div><dt>Fecha límite</dt><dd>{hora(o.fechaLimiteH)}</dd></div></dl>
-              </li>)}</ol>}
-      </div>
-    </section>
-  </section>
-}
-
-function RegistroLateral(props: Omit<React.ComponentProps<typeof Registrar>, 'onCerrar'>) {
-  const { panelActivo, setPanelActivo } = useV9()
-  return panelActivo === 'registro' ? <Registrar {...props} onCerrar={() => setPanelActivo(null)} /> : null
-}
 
 const COLOR_TIPO: Record<TipoVehiculo, string> = { AUTO: '#2563eb', MOTO: '#7c3aed', BICICLETA: '#0f9f8d' }
 const CLASE_TIPO: Record<TipoVehiculo, string> = { AUTO: 'bg-blue-600', MOTO: 'bg-violet-600', BICICLETA: 'bg-teal-600' }
@@ -188,7 +102,6 @@ const tonoStock = (pct: number, u: Umbrales) => pct === 0 ? 'vacío' : pct >= u.
 // Umbrales vigentes de los dos semáforos: los fija el operador en «Parámetros operativos» y los usan mapa, leyenda y fichas
 
 const TEXTO_SEMAFORO = { 'vacío': 'text-slate-700', verde: 'text-emerald-700', ambar: 'text-amber-700', rojo: 'text-red-700' } as const
-const ETIQUETA_ESTADO: Record<EstadoPedido, string> = { PENDIENTE: 'Pendiente de asignar', ASIGNADO: 'Asignado a una ruta', EN_RUTA: 'En ruta', ENTREGADO: 'Entregado', NO_ENTREGADO: 'No entregado' }
 
 // Buscador de pedidos por código (CU de consulta): resalta el pedido en el mapa y muestra su ficha
 function BuscarPedido({ rastreo, buscado, setBuscado, hora, onUnidad }: { rastreo: PedidoRastreo[]; buscado: string | null; setBuscado: (c: string | null) => void; hora: (h: number) => string; onUnidad: (id: number | null) => void }) {
@@ -678,8 +591,6 @@ export default function Home() {
   const fechaBase = sim?.simulacion.fechaBase ?? vistaSeleccionada?.simulacion.fechaBase ?? (esDia ? dia?.fechaBase : undefined)
   const hora = useMemo(() => fechaBase ? (h: number) => fechaDesdeBase(fechaBase, h) : horaSimulada, [fechaBase])
   // El registrador ingresa pedidos solo para la operación día a día (o el escenario abierto con ?escenario=N)
-  const diaRegistro = escenarioUrl ?? dia?.escenarioId ?? null
-  const horaRegistro = useMemo(() => dia && diaRegistro === dia.escenarioId ? (h: number) => fechaDesdeBase(dia.fechaBase, h) : hora, [dia, diaRegistro, hora])
   const effectiveState: ExecState = consultandoUrl ? (vistaSeleccionada?.simulacion.estado === 'EJECUTANDO' ? 'running' : vistaSeleccionada ? 'idle' : 'disconnected') : !sim && scenario === 'day' ? (errorDia ? 'disconnected' : dia?.estadoMotor === 'EJECUTANDO' ? 'running' : 'idle') : state === 'idle' && role === 'visualizador' ? 'running' : state
   // Traza de depuración (solo en desarrollo): se ve en la consola del navegador (F12 → Consola).
   useEffect(() => {
@@ -697,11 +608,10 @@ export default function Home() {
   return <UmbralesCtx.Provider value={umbrales}><ContextoV9 conexion={borradorSimulacion?(inicioPendiente?'preparando':'sin-iniciar'):operacion.conexion} recibidoEn={operacion.recibidoEn} almacenSeleccionado={operacion.mapa?.fisico?.almacenes.find(a => (NOMBRE_ALMACEN[a.codigo] ?? a.codigo) === almacenSeleccionado)?.codigo ?? null} mapa={operacion.mapa} unidades={operacion.detalle === 'actual' ? operacion.unidades : null}><main className="paqrap-app flex h-dvh flex-col overflow-hidden bg-white font-sans text-slate-900">
     <Header idUrl={consultandoUrl ? escenarioUrl : null} estadoUrl={borradorSimulacion?(inicioPendiente?'Preparando simulación':'Sin iniciar'):estadoUrl} scenario={scenario} state={effectiveState} replanned={replanned} sim={sim ?? vistaSeleccionada} segReal={sim?segReal:vistaSeleccionada?.simulacion.segundosEjecutados??(borradorSimulacion?0:dia?.segundosEjecutados??0)} dia={borradorSimulacion?null:dia} escenario={mapa && escenarioMapa != null ? { id: escenarioMapa, relojH: mapa.relojH, dia: esDia, fecha: hora(mapa.relojH) } : null} />
     {!consultandoUrl && !sim && scenario === 'day' && (errorDia || (dia && dia.estadoMotor !== 'EJECUTANDO')) && <div role="status" className="aviso-dia-flotante">{errorDia ? <>{`Conexión interrumpida: ${errorDia}${dia ? ` · último estado conocido: ${dia.estadoMotor}${dia.ultimoError ? ` · ${dia.ultimoError}` : ''}` : ''}`} <button className="ml-2 border border-amber-400 bg-white px-2 py-1 font-bold" onClick={recuperarDia}>Reintentar</button></> : `Motor: ${estadoEnEspanol(dia?.estadoMotor)}${dia?.ultimoError ? ` · ${dia.ultimoError}` : ''}`}</div>}
-    <BotonRegistroPedidos />
+    <BotonRegistroPedidos escenarioId={escenarioUrl} />
     <HerramientasV9 esDia={esDia} sim={sim ?? vistaSeleccionada ?? null} segReal={sim ? segReal : vistaSeleccionada?.simulacion.segundosEjecutados ?? (borradorSimulacion?0:dia?.segundosEjecutados ?? 0)} hora={hora} operador={role === 'operador'} />
     {mapaError&&<div role="status" className="aviso-conexion"><AlertTriangle className="size-4 shrink-0"/><span>La conexión se está recuperando. Se muestra el último estado recibido.</span><button onClick={refrescar}>Reintentar</button><span className="sr-only">{mapaError}</span></div>}
     <SuperficieOperacion>
-          <RegistroLateral motivoNoDisponible={consultandoUrl&&vistaSeleccionada?.simulacion.estado!=='EJECUTANDO'?'Este escenario no está en ejecución. Vuelve al día a día para registrar nuevos pedidos.':undefined} escenarioId={diaRegistro} disponible={!errorDia && (!consultandoUrl || vistaSeleccionada?.simulacion.estado === 'EJECUTANDO')} rastreo={diaRegistro != null && diaRegistro === escenarioMapa && historialActual ? mapa?.rastreo ?? null : null} hora={horaRegistro} onRegistrado={refrescar} historialDesactualizado={estadoHistorial==='desactualizado'} />
           {role!=='operador'&&<NavegacionEscenarios actual={escenarioVisible} bloqueada={inicioPendiente||simAlive} onSeleccion={s=>{setAbrirControl(s!=='day');setRole('operador');elegirEscenario(s)}}/>}
 
           {role === 'operador' && <Operator abrirControl={abrirControl} inicioPendiente={inicioPendiente} setInicioPendiente={setInicioPendiente} mapaActual={operacion.conexion === 'actual'} generaciones={generaciones} invalidarSim={invalidarSim} recuperarDia={()=>{if(escenarioUrl!=null)salirDeConsulta();window.sessionStorage.removeItem('paqrap.escenarioPeriodo');recuperarDia()}} onUmbrales={setUmbrales} mapa={mapa} escenarioId={mapaVivo ? escenarioMapa : null} onCambio={refrescar} hora={hora} segReal={(sim??vistaSeleccionada)?.simulacion.segundosEjecutados??segReal} scenario={escenarioVisible} setScenario={elegirEscenario} state={consultandoUrl||scenario==='day'?effectiveState:state} setState={setState} replanned={replanned} setReplanned={setReplanned} sim={sim??vistaSeleccionada} setSim={setSim} unidadSeleccionada={unidadSeleccionada} onUnidad={seleccionarUnidad} buscado={buscado} setBuscado={setBuscado} warehouse={almacenSeleccionado} setWarehouse={seleccionarAlmacen} historialCompleto={historialActual !== null && estadoHistorial === 'actual'} />}

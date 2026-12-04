@@ -19,7 +19,7 @@ const { iniciarControlador } = require('../lib/operacion/controlador.ts')
 const { puntoCertificado, tramoConfirmado, movimientoPermitido, animarIntervalo } = require('../lib/operacion/movimiento.ts')
 const { ampliarCamara, centrarCamara, limitarCamara } = require('../lib/operacion/camara.ts')
 const { operacionDesdeVista } = require('../lib/api/simulacion.ts')
-const { consultarInstantanea, consultarUnidades, consultarPedidos, posicionFisica, registrarAveria, datosMapa, agruparPosiciones, direccionEn } = require('../lib/api/operacion.ts')
+const { consultarInstantanea, consultarUnidades, consultarPedidos, posicionFisica, registrarAveria, registrarPedido, datosMapa, agruparPosiciones, direccionEn } = require('../lib/api/operacion.ts')
 const { PanelFlota, ordenarUnidades, ocupacion, flotaOficial } = require('../components/operacion/PanelFlota.tsx')
 const { entregasRecientes, clasificarEnvios } = require('../components/operacion/PanelEnvios.tsx')
 const React = require('react')
@@ -29,6 +29,39 @@ const unidades = (reloj, escenarioId = 1) => ({ escenarioId, relojH: reloj, unid
 const signal = new AbortController().signal
 
 async function main() {
+  {
+    const relojReal = Date.now
+    const fetchReal = global.fetch
+    const clientes = new Set()
+    Date.now = () => 1796402029000
+    global.fetch = async (url, init) => {
+      const ruta = new URL(url).pathname
+      const cuerpo = init?.body ? JSON.parse(init.body) : null
+      let datos
+      if (ruta.endsWith('/estado')) datos = { relojH: 11.5 }
+      else if (ruta === '/api/clientes' && !cuerpo) datos = { datos: [] }
+      else if (ruta === '/api/clientes') {
+        clientes.add(cuerpo.codigo)
+        datos = { ...cuerpo, id: clientes.size }
+      } else {
+        assert.equal(ruta, '/api/escenarios/1/pedidos')
+        datos = cuerpo
+      }
+      return { ok: true, status: 200, json: async () => datos }
+    }
+    try {
+      const pedidos = await Promise.all([1, 2, 3, 4].map(i => registrarPedido(1, {
+        cliente: 'c' + i, x: i, y: 49, cantidad: 90, tipo: 'REGULAR', plazoHoras: 36,
+      })))
+      assert.equal(clientes.size, 4)
+      assert.equal(new Set(pedidos.map(p => p.codigo)).size, 4)
+      for (const codigo of clientes) assert.match(codigo, /^CLI-[A-F0-9]{28}$/)
+      for (const p of pedidos) assert.match(p.codigo, /^REG-[A-F0-9]{28}$/)
+    } finally {
+      Date.now = relojReal
+      global.fetch = fetchReal
+    }
+  }
   {
     const anterior = unidades(2), nuevo = mapa(3), cortes = []
     const resultado = await leerOperacion(1, signal, m => { cortes.push(m); return true }, anterior, {
