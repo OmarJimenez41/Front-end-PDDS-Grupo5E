@@ -3,7 +3,9 @@ import { createContext, useState, useContext, useEffect, useRef, type ReactNode 
 import { confirmarMapa, confirmarMovimiento } from '../../lib/operacion/latencia'
 import { filtrosIniciales, limitesFlota, type FiltrosV9 } from '../../lib/operacion/mejorasV9'
 import type { InstantaneaOperacion, UnidadesOperacion, RutaPlan } from '../../lib/api/operacion'
-export type PanelActivo='flota'|'almacenes'|'envios'|'incidencias'|'datos'|'reportes'|'indicadores'|null
+const panelesIzquierdos = ['registro', 'gestionar-incidencias', 'incidencias', 'estado', 'datos', 'catalogo'] as const
+type PanelIzquierdo = typeof panelesIzquierdos[number]
+export type PanelActivo='flota'|'almacenes'|'envios'|'reportes'|'indicadores'|PanelIzquierdo|null
 type ConsultaEnvios = {vehiculoId:number} | {almacenCodigo:string;vista:'todos'|'entregadas'}
 interface Contexto {
  herramientasVisibles:boolean;setHerramientasVisibles:(v:boolean|((prev:boolean)=>boolean))=>void
@@ -44,8 +46,9 @@ export function ContextoV9({children,mapa,unidades,conexion='cargando',recibidoE
 
 /** Reserva espacio para la consulta sin cubrir el objetivo del mapa. */
 export function SuperficieOperacion({children}:{children:ReactNode}){
- const ctx=useV9()
- return <div className="superficie-operacion relative min-h-0 flex-1" data-panel={ctx.panelActivo??'ninguno'}><aside className="barra-izquierda" aria-label="Menú principal"><div className="marca-paqrap" aria-label="PaqRap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m21 3-6.5 18-3.8-7.7L3 9.5 21 3Z"/><path d="m21 3-10.3 10.3"/></svg><span>PaqRap</span></div><small className="rotulo-menu">Escenarios</small><div id="escenarios-laterales"/><small className="rotulo-menu">Preparar</small><div id="vistas-laterales"/><div id="preparacion-lateral"/></aside><aside className="barra-lateral-unificada" aria-label="Consultas y herramientas"><div id="herramientas-laterales"/></aside>{children}</div>
+ const {panelActivo}=useV9()
+ const panelIzquierdo=panelesIzquierdos.some(panel=>panel===panelActivo)
+ return <div className="superficie-operacion relative min-h-0 flex-1" data-panel={panelIzquierdo?'ninguno':panelActivo??'ninguno'} data-panel-izquierdo={panelIzquierdo?panelActivo:undefined}><aside className="barra-izquierda" aria-label="Menú principal"><div className="marca-paqrap" aria-label="PaqRap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m21 3-6.5 18-3.8-7.7L3 9.5 21 3Z"/><path d="m21 3-10.3 10.3"/></svg><span>PaqRap</span></div><small className="rotulo-menu">Escenarios</small><div id="escenarios-laterales"/><small className="rotulo-menu">Preparar</small><div id="vistas-laterales"/><div id="preparacion-lateral"/></aside><aside className="barra-lateral-unificada" aria-label="Consultas y herramientas"><div id="herramientas-laterales"/></aside>{children}</div>
 }
 
 export function BotonHerramientasMapa(){

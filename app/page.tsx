@@ -24,9 +24,11 @@ import { ContextoV9, SuperficieOperacion, BotonHerramientasMapa, useV9 } from '@
 import { HerramientasV9 } from '@/components/operacion/HerramientasV9'
 import { NavegacionEscenarios } from '@/components/operacion/NavegacionEscenarios'
 import { UmbralesCtx } from '@/components/operacion/umbrales'
+import { PanelTrabajoV9 } from '@/components/operacion/PanelTrabajoV9'
+import { CatalogoV9 } from '@/components/operacion/CatalogoV9'
 import { type Cobertura, type OperacionActual, type VistaSimulacion, consultarSimulacion, detenerSimulacion, iniciarCincoDias, iniciarColapso, mensajeError, operacionActual, operacionDesdeVista, pausarSimulacion, reanudarSimulacion, subirDatos, subirVentas, validarCobertura } from '@/lib/api/simulacion'
 
-type Role = 'registrador' | 'operador' | 'visualizador'
+type Role = 'operador' | 'visualizador'
 type Scenario = 'day' | 'five' | 'collapse'
 type OpMode = 'operacion' | 'simulacion'
 type SimType = 'five' | 'collapse'
@@ -70,13 +72,12 @@ const TAB = 'flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-bold 
 const TAB_ON = 'border-blue-600 bg-white text-blue-700'
 const TAB_OFF = 'border-transparent text-slate-500 hover:text-slate-800'
 
-function Nav({role,setRole}:{role:Role;setRole:(r:Role)=>void}){
+function BotonRegistroPedidos(){
  const ctx=useV9()
  const [destino,setDestino]=useState<HTMLElement|null>(null)
  useEffect(()=>setDestino(document.getElementById('vistas-laterales')),[])
- // Menú izquierdo (JP 26/11): los escenarios llevan a la operación; aquí solo queda el registro de pedidos.
- const vistas=[['registrador','Pedidos','Registrar pedidos',FileText]] as const
- const contenido=<nav className="vistas-trabajo-derecha" aria-label="Preparación">{vistas.map(([id,texto,nombre,Icono])=><button type="button" key={id} aria-label={nombre} title={nombre} aria-pressed={role===id} onClick={()=>{ctx.setPanelActivo(null);setRole(id)}}><Icono strokeWidth={1.6} aria-hidden="true"/><span>{texto}</span></button>)}</nav>
+ const abierto=ctx.panelActivo==='registro'
+ const contenido=<nav className="preparacion-menu" aria-label="Registro de pedidos"><button type="button" aria-label="Registrar pedidos" title="Registrar pedidos" aria-pressed={abierto} onClick={()=>ctx.setPanelActivo(abierto?null:'registro')}><FileText strokeWidth={1.6} aria-hidden="true"/><span>Pedidos</span></button></nav>
  return destino?createPortal(contenido,destino):null
 }
 
@@ -127,7 +128,7 @@ function Registrar({ escenarioId, disponible, rastreo, hora, onRegistrado, histo
   // Cola real del escenario, con los pedidos más recientes primero.
   const fuente = rastreo ?? propios?.map(q => ({ id: q.id, codigo: q.codigo, x: q.posX, y: q.posY, cantidad: q.cantidad, tipo: q.tipo, horaIngresoH: q.horaIngresoH, fechaLimiteH: q.fechaLimiteH, estado: q.estado })) ?? null
   const cola = fuente ? [...fuente].sort((a, b) => b.horaIngresoH - a.horaIngresoH) : null
-  return <div className="registrador-contenido">
+  return <section className="panel-lateral-izquierdo registrador-contenido" aria-label="Registro de pedidos">
     <section className="registro-tarjeta relative">
       <button type="button" onClick={onCerrar} aria-label="Cerrar registro de pedidos" title="Cerrar registro de pedidos" className="absolute right-3 top-3 rounded-lg p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600"><X className="size-4" aria-hidden="true" /></button>
       <p className="text-[10px] font-bold uppercase tracking-widest text-blue-600">Registrador de pedidos</p>
@@ -166,7 +167,12 @@ function Registrar({ escenarioId, disponible, rastreo, hora, onRegistrado, histo
               </li>)}</ol>}
       </div>
     </section>
-  </div>
+  </section>
+}
+
+function RegistroLateral(props: Omit<React.ComponentProps<typeof Registrar>, 'onCerrar'>) {
+  const { panelActivo, setPanelActivo } = useV9()
+  return panelActivo === 'registro' ? <Registrar {...props} onCerrar={() => setPanelActivo(null)} /> : null
 }
 
 const COLOR_TIPO: Record<TipoVehiculo, string> = { AUTO: '#2563eb', MOTO: '#7c3aed', BICICLETA: '#0f9f8d' }
@@ -235,7 +241,7 @@ function FichaPedido({ p, hora, onCerrar, onUnidad }: { p: PedidoRastreo; hora: 
   </div>
 }
 
-function GestionIncidencias({ mapa, mapaActual, escenarioId, hora, onCambio, onCerrar }: { mapaActual: boolean; mapa: MapaDatos | null; escenarioId: number | null; hora: (h: number) => string; onCambio: () => void; onCerrar: () => void }) {
+function GestionIncidencias({ mapa, mapaActual, escenarioId, hora, onCambio }: { mapaActual: boolean; mapa: MapaDatos | null; escenarioId: number | null; hora: (h: number) => string; onCambio: () => void }) {
   const [bloqueo, setBloqueo] = useState({ x1: '', y1: '', x2: '', y2: '', horas: '2', motivo: '' })
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -256,13 +262,12 @@ function GestionIncidencias({ mapa, mapaActual, escenarioId, hora, onCambio, onC
     ejecutar(() => registrarBloqueo(escenarioId!, tramos, horas, bloqueo.motivo.trim() || `Bloqueo (${x1},${y1})–(${x2},${y2})`), `Bloqueo de ${tramos.length} km registrado por ${horas} h.`).then(ok => { if (ok) setBloqueo({ x1: '', y1: '', x2: '', y2: '', horas: '2', motivo: '' }) })
   }
   const field = 'mt-1 w-full border border-slate-200 px-2.5 py-2 font-normal'
-  return <div className="fixed inset-0 z-20 flex items-center justify-center bg-slate-900/30 p-4" onClick={onCerrar}>
-    <div className="max-h-full w-full max-w-lg overflow-y-auto border border-slate-200 bg-white p-5 text-xs shadow-xl" onClick={e => e.stopPropagation()}>
-      <div className="flex items-start justify-between gap-2"><div><h3 className="text-lg font-bold">Gestionar incidencias</h3><p className="mt-0.5 text-slate-500">Instante registrado por el sistema (no editable): <b>{real ? `${hora(mapa.relojH)} · reloj actual` : 'No disponible'}</b></p></div><button onClick={onCerrar} aria-label="Cerrar"><X className="size-4" /></button></div>
+  return <PanelTrabajoV9 lado="izquierda" titulo="Gestionar incidencias">
+      <p className="text-slate-500">Instante registrado por el sistema (no editable): <b>{real ? `${hora(mapa.relojH)} · reloj actual` : 'No disponible'}</b></p>
       <div className="mt-3">
         {!real ? <p className="border border-amber-200 bg-amber-50 px-3 py-2 font-semibold text-amber-800">Para registrar un bloqueo hace falta una operación o simulación en curso en el servidor.</p> : <>
           <p className="text-slate-500">El bloqueo corta una calle entre dos nodos de la cuadrícula: ambos extremos deben tener la misma X (calle vertical) o la misma Y (calle horizontal).</p>
-          <div className="mt-2 grid grid-cols-4 gap-2">{([['x1', 'Desde X'], ['y1', 'Desde Y'], ['x2', 'Hasta X'], ['y2', 'Hasta Y']] as const).map(([k, t]) => <label key={k} className="font-semibold">{t}<input type="number" value={bloqueo[k]} onChange={e => setBloqueo({ ...bloqueo, [k]: e.target.value })} className={field} /></label>)}</div>
+          <div className="mt-2 grid grid-cols-2 gap-2">{([['x1', 'Desde X'], ['y1', 'Desde Y'], ['x2', 'Hasta X'], ['y2', 'Hasta Y']] as const).map(([k, t]) => <label key={k} className="font-semibold">{t}<input type="number" value={bloqueo[k]} onChange={e => setBloqueo({ ...bloqueo, [k]: e.target.value })} className={field} /></label>)}</div>
           <div className="mt-2 grid grid-cols-[1fr_2fr] gap-2"><label className="font-semibold">Duración (h)<input type="number" value={bloqueo.horas} onChange={e => setBloqueo({ ...bloqueo, horas: e.target.value })} className={field} /></label><label className="font-semibold">Motivo (opcional)<input value={bloqueo.motivo} onChange={e => setBloqueo({ ...bloqueo, motivo: e.target.value })} className={field} placeholder="Obras, accidente…" /></label></div>
           <button disabled={busy} onClick={confirmarBloqueo} className="mt-4 bg-red-700 px-4 py-2 font-bold text-white disabled:bg-slate-400">{busy ? 'Registrando…' : 'Confirmar bloqueo'}</button>
         </>}
@@ -277,8 +282,7 @@ function GestionIncidencias({ mapa, mapaActual, escenarioId, hora, onCambio, onC
           {i.tipo !== 'MANTENIMIENTO' && <button disabled={busy} onClick={() => ejecutar(() => levantarIncidencia(escenarioId, i.id), 'Incidencia levantada.')} className="shrink-0 border border-slate-300 px-2 py-1 font-bold text-slate-700">{i.tipo === 'AVERIA' ? 'Unidad reparada' : 'Levantar'}</button>}
         </li>)}</ul>}
       </div>}
-    </div>
-  </div>
+    </PanelTrabajoV9>
 }
 
 // Pestañas de escenario del operador: mismo aspecto que las pestañas principales (Nav). Mientras corre o se revisa
@@ -324,13 +328,13 @@ function CollapseResults({variant='collapse',onLocate,sim,segReal=0,hora=horaSim
 function Operator({ abrirControl=false, inicioPendiente, setInicioPendiente, scenario, setScenario, state, setState, replanned, setReplanned, sim, setSim, mapa, escenarioId, onCambio, onUmbrales, hora, segReal, unidadSeleccionada, onUnidad, buscado, setBuscado, warehouse, setWarehouse, historialCompleto, recuperarDia, generaciones, invalidarSim, mapaActual }: { abrirControl?:boolean; inicioPendiente:boolean;setInicioPendiente:(v:boolean)=>void;mapaActual: boolean; generaciones: ReturnType<typeof crearGeneraciones>; invalidarSim: () => void; recuperarDia: () => void; mapa: MapaDatos | null; escenarioId: number | null; onCambio: () => void; onUmbrales: (u: { pedido: Umbrales; stock: Umbrales }) => void; hora: (h: number) => string; segReal: number; scenario: Scenario; setScenario: (s: Scenario) => void; state: ExecState; setState: (s: ExecState) => void; replanned: boolean; setReplanned: (r: boolean) => void; sim: VistaSimulacion | null; setSim: (s: VistaSimulacion | null) => void; unidadSeleccionada: number | null; onUnidad: (id: number | null) => void; buscado: string | null; setBuscado: (codigo: string | null) => void; warehouse: string | null; setWarehouse: (nombre: string | null) => void; historialCompleto: boolean }) {
   const u = useContext(UmbralesCtx)
   const [params, setParams] = useState(false)
-  const [breakdown, setBreakdown] = useState(false)
   const [orderLight, setOrderLight] = useState({ verde: String(u.pedido.verde), rojo: String(u.pedido.rojo) })
   const [stockLight, setStockLight] = useState({ verde: String(u.stock.verde), rojo: String(u.stock.rojo) })
   const [paramsMsg, setParamsMsg] = useState('')
   const [highlightOrderId, setHighlightOrderId] = useState<string | null>(null)
   // En pantallas pequeñas el panel empieza recogido para no tapar el mapa
   const v9 = useV9()
+  const gestionarIncidencias = v9.panelActivo === 'gestionar-incidencias'
   const [panel, setPanel] = useState(abrirControl)
   const [inicioBorrador,setInicioBorrador]=useState('2026-09-08T08:00')
   useEffect(()=>{if(v9.panelActivo)setPanel(false)},[v9.panelActivo])
@@ -382,7 +386,7 @@ function Operator({ abrirControl=false, inicioPendiente, setInicioPendiente, sce
   const toolButton = 'border bg-white/95 px-3 py-2 text-xs font-bold shadow'
   const field = 'mt-1 w-full border border-slate-200 bg-white px-2 py-1.5'
   return <div className="escena-operacion con-navegacion relative h-full" data-modo="operador" data-control={panel&&!v9.panelActivo?'abierto':undefined}>
-    <NavegacionEscenarios actual={scenario} bloqueada={inicioPendiente || simActive || simViva(sim)} onSeleccion={s=>{v9.setPanelActivo(null);if(s!==scenario)cambiarEscenario(s);setPanel(s!=='day'||s===scenario)}}/>
+    <NavegacionEscenarios actual={scenario} bloqueada={inicioPendiente || simActive || simViva(sim)} onSeleccion={s=>{if(s!==scenario)cambiarEscenario(s);setPanel(s!=='day'||s===scenario)}}/>
     {/* El mapa ocupa todo el espacio libre; con el panel abierto se corre a su derecha (en pantallas medianas o más) */}
     <div className={`lienzo-operacion absolute bottom-0 right-0 ${panel&&!v9.panelActivo ? 'left-0 md:left-[412px]' : 'left-0'}`}><MapaOperativo full state={state} simulacionEnCurso={sim?.simulacion.estado === 'EJECUTANDO' && scenario !== 'day'} highlightOrderId={highlightOrderId} onWarehouse={openWarehouse} onPedido={setBuscado} datos={mapa} buscado={buscado} almacenMarcado={warehouse} unidadSeleccionada={unidadSeleccionada} onUnidad={onUnidad} onAveria={!simFinished && mapaActual && escenarioId != null ? async (id, tipo, descripcion) => {
       await registrarAveria(escenarioId, id, tipo, descripcion)
@@ -391,7 +395,7 @@ function Operator({ abrirControl=false, inicioPendiente, setInicioPendiente, sce
 
     <div className="controles-contextuales-mapa" role="group" aria-label="Controles y búsqueda del mapa">
      <div className="acciones-contextuales">
-     {!simFinished&&escenarioId!=null&&mapaActual&&<><span className="separador-navegacion" aria-hidden="true"/><button onClick={()=>setBreakdown(true)} className="control-contextual control-incidencia"><AlertTriangle className="size-4"/>Gestionar incidencias</button></>}</div>
+     {!simFinished&&escenarioId!=null&&mapaActual&&<><span className="separador-navegacion" aria-hidden="true"/><button onClick={()=>v9.setPanelActivo(gestionarIncidencias?null:'gestionar-incidencias')} aria-expanded={gestionarIncidencias} className="control-contextual control-incidencia"><AlertTriangle className="size-4"/>Gestionar incidencias</button></>}</div>
      <div className="consulta-contextual" role="group" aria-label="Localizar un pedido en el mapa"><BuscarPedido rastreo={mapa?.rastreo??[]} buscado={buscado} setBuscado={setBuscado} hora={hora} onUnidad={onUnidad}/><BotonHerramientasMapa/></div>
     </div>
     <BarraAccionesPrincipal destinoId="preparacion-parametros"><button onClick={() => { setParams(!params); v9.setPanelActivo(null); setPanel(true) }} aria-label="Parámetros operativos" title="Configurar los semáforos de pedidos y almacenes" className={`${toolButton} accion-parametros ${params ? 'border-blue-600 text-blue-700' : 'border-slate-200'}`}><Settings2 className="mr-1 inline size-4" />Parámetros</button></BarraAccionesPrincipal>
@@ -445,14 +449,14 @@ function Operator({ abrirControl=false, inicioPendiente, setInicioPendiente, sce
       </div>
     </aside>}
 
-    {breakdown && <GestionIncidencias mapaActual={mapaActual} mapa={mapa} escenarioId={escenarioId} hora={hora} onCambio={onCambio} onCerrar={() => setBreakdown(false)} />}
+    {gestionarIncidencias && <GestionIncidencias mapaActual={mapaActual} mapa={mapa} escenarioId={escenarioId} hora={hora} onCambio={onCambio} />}
   </div>
 }
 
 function Viewer({ onRecuperar, state, setState, scenario, sim, mapa, hora, segReal, estadoUrl, esDia = false, unidadSeleccionada, onUnidad, buscado, setBuscado, warehouse, setWarehouse }: { onRecuperar:()=>void; estadoUrl?: string; esDia?: boolean; state: ExecState; setState: (s: ExecState) => void; scenario: Scenario; sim: VistaSimulacion | null; mapa: MapaDatos | null; hora: (h: number) => string; segReal: number; unidadSeleccionada: number | null; onUnidad: (id: number | null) => void; buscado: string | null; setBuscado: (codigo: string | null) => void; warehouse: string | null; setWarehouse: (nombre: string | null) => void }) {
   const [kpisAbiertos, setKpisAbiertos] = useState(false)
-  const [estadoAbierto, setEstadoAbierto] = useState(false)
-  useEffect(() => { if (window.innerWidth < 768) setEstadoAbierto(false) }, [])
+  const { panelActivo, setPanelActivo } = useV9()
+  const estadoAbierto = panelActivo === 'estado'
   const causante = sim?.colapso?.pedido?.codigo
   useEffect(() => { if (causante) setBuscado(causante) }, [causante])
   const disconnected = state === 'disconnected'
@@ -471,13 +475,12 @@ function Viewer({ onRecuperar, state, setState, scenario, sim, mapa, hora, segRe
     sim.acumulado ? ['Recorrido · costo', `${Math.round(sim.acumulado.distanciaKm).toLocaleString('es-PE')} km · S/ ${Math.round(sim.acumulado.costo).toLocaleString('es-PE')}`] : ['Costo del plan vigente', mapa?.resumen.costoPlan != null ? `S/ ${Math.round(mapa.resumen.costoPlan).toLocaleString('es-PE')}` : '—']] : mapa ? [[esDia ? 'Fecha y hora' : 'Hora simulada', esDia ? hora(mapa.relojH) : horaSimulada(mapa.relojH)], ['Pedidos abiertos', String(mapa.resumen.pedidosAbiertos)], ['Vehículos en ruta', String(mapa.resumen.vehiculosEnRuta)], ['Algoritmo del plan', mapa.resumen.algoritmo ?? 'sin plan'], ['Costo del plan vigente', mapa.resumen.costoPlan != null ? `S/ ${Math.round(mapa.resumen.costoPlan).toLocaleString('es-PE')}` : '—'], ['Distancia del plan', mapa.resumen.distanciaPlanKm != null ? `${Math.round(mapa.resumen.distanciaPlanKm)} km` : '—']] : []
   return <div className="escena-operacion relative h-full" data-modo="consulta">
     <div className="lienzo-operacion absolute inset-x-0 bottom-0"><MapaOperativo full state={shown} highlightOrderId={shown === 'collapse' && !mapa ? 'PED-137' : null} datos={mapa} buscado={buscado} onPedido={setBuscado} unidadSeleccionada={unidadSeleccionada} onUnidad={onUnidad} onWarehouse={setWarehouse} almacenMarcado={warehouse} /></div>
-    {warehouse && <div className="absolute bottom-16 left-3 z-10 border border-blue-200 bg-white p-3 text-xs shadow"><div className="flex gap-4"><b>{warehouse}</b><button onClick={() => setWarehouse(null)} aria-label="Cerrar panel de almacén">Cerrar</button></div>{(() => { const a = mapa?.almacenes.find(x => (NOMBRE_ALMACEN[x.codigo] ?? x.codigo) === warehouse); return a ? <p className="mt-1">{a.central ? 'Stock ilimitado' : a.pct == null ? 'Stock no disponible' : `${a.stock} / ${a.capacidad} · ${a.pct}%`} · ({a.x}, {a.y})</p> : <p>Almacén no disponible.</p> })()}</div>}
+    {warehouse && <div className="detalle-almacen-consulta absolute bottom-16 z-10 border border-blue-200 bg-white p-3 text-xs shadow"><div className="flex gap-4"><b>{warehouse}</b><button onClick={() => setWarehouse(null)} aria-label="Cerrar panel de almacén">Cerrar</button></div>{(() => { const a = mapa?.almacenes.find(x => (NOMBRE_ALMACEN[x.codigo] ?? x.codigo) === warehouse); return a ? <p className="mt-1">{a.central ? 'Stock ilimitado' : a.pct == null ? 'Stock no disponible' : `${a.stock} / ${a.capacidad} · ${a.pct}%`} · ({a.x}, {a.y})</p> : <p>Almacén no disponible.</p> })()}</div>}
 
-    <div className="controles-contextuales-mapa" role="group" aria-label="Controles y búsqueda del mapa"><div className="acciones-contextuales"><button onClick={()=>setEstadoAbierto(v=>!v)} aria-controls="resumen-estado-operacion" aria-expanded={estadoAbierto} className="control-contextual"><Gauge className="size-4"/>{estadoAbierto?'Ocultar estado':'Ver estado'}</button></div><div className="consulta-contextual" role="group" aria-label="Localizar un pedido en el mapa"><BuscarPedido rastreo={mapa?.rastreo??[]} buscado={buscado} setBuscado={setBuscado} hora={hora} onUnidad={onUnidad}/><BotonHerramientasMapa/></div></div>
+    <div className="controles-contextuales-mapa" role="group" aria-label="Controles y búsqueda del mapa"><div className="acciones-contextuales"><button onClick={()=>setPanelActivo(estadoAbierto?null:'estado')} aria-controls="resumen-estado-operacion" aria-expanded={estadoAbierto} className="control-contextual"><Gauge className="size-4"/>{estadoAbierto?'Ocultar estado':'Ver estado'}</button></div><div className="consulta-contextual" role="group" aria-label="Localizar un pedido en el mapa"><BuscarPedido rastreo={mapa?.rastreo??[]} buscado={buscado} setBuscado={setBuscado} hora={hora} onUnidad={onUnidad}/><BotonHerramientasMapa/></div></div>
 
-    {/* Estado de la ejecución en curso, sobre el mapa */}
-    {estadoAbierto && <section id="resumen-estado-operacion" className="absolute left-3 top-3 z-10 max-h-[65%] w-[380px] max-w-[calc(100%-1.5rem)] overflow-y-auto border border-slate-200 bg-white/95 p-4 shadow-lg">
-      <button onClick={() => setEstadoAbierto(false)} className="float-right border px-2 py-1 text-xs font-bold" aria-label="Cerrar estado de operación">Cerrar</button>
+    {estadoAbierto && <section id="resumen-estado-operacion" className="panel-lateral-izquierdo p-4" aria-label="Estado de operación">
+      <button onClick={() => setPanelActivo(null)} className="float-right border px-2 py-1 text-xs font-bold" aria-label="Cerrar estado de operación">Cerrar</button>
       {disconnected && !estadoUrl && <div className="mb-3 flex items-center justify-between gap-2 border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"><b>Desconectada · último estado conocido</b><button onClick={onRecuperar} className="border border-amber-300 bg-white px-3 py-1.5 font-bold">Reconectar</button></div>}
       <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Visualizador · Solo consulta</p>
       <h2 className="mt-0.5 text-base font-bold">{title}</h2>
@@ -567,7 +570,7 @@ export default function Home() {
     return () => { generaciones.invalidar() }
   }, [])
   // Lo que se ve: la simulación (viva o su resultado), el escenario de la URL o, si no, la operación día a día
-  const borradorSimulacion=role!=='registrador'&&scenario!=='day'&&simId==null&&escenarioUrl==null
+  const borradorSimulacion=scenario!=='day'&&simId==null&&escenarioUrl==null
   const escenarioMapa = escenarioParaMapa(simId,escenarioUrl,dia?.escenarioId,borradorSimulacion)
   const [seleccionUnidad, setSeleccionUnidad] = useState<{ escenarioId: number; id: number } | null>(null)
   const [seleccionAlmacen, setSeleccionAlmacen] = useState<{ escenarioId: number; nombre: string } | null>(null)
@@ -691,21 +694,21 @@ export default function Home() {
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production') console.info(`[PaqRap] vista=${role} · escenario=${scenarioLabels[scenario]} · estado=${stateLabels[effectiveState]}${replanned ? ' · plan actualizado' : ''}`)
   }, [role, scenario, effectiveState, replanned])
-  // Operador y visualizador trabajan sobre el mapa a pantalla completa; el registrador es un formulario.
   return <UmbralesCtx.Provider value={umbrales}><ContextoV9 conexion={borradorSimulacion?(inicioPendiente?'preparando':'sin-iniciar'):operacion.conexion} recibidoEn={operacion.recibidoEn} almacenSeleccionado={operacion.mapa?.fisico?.almacenes.find(a => (NOMBRE_ALMACEN[a.codigo] ?? a.codigo) === almacenSeleccionado)?.codigo ?? null} mapa={operacion.mapa} unidades={operacion.detalle === 'actual' ? operacion.unidades : null}><main className="paqrap-app flex h-dvh flex-col overflow-hidden bg-white font-sans text-slate-900">
     <Header idUrl={consultandoUrl ? escenarioUrl : null} estadoUrl={borradorSimulacion?(inicioPendiente?'Preparando simulación':'Sin iniciar'):estadoUrl} scenario={scenario} state={effectiveState} replanned={replanned} sim={sim ?? vistaSeleccionada} segReal={sim?segReal:vistaSeleccionada?.simulacion.segundosEjecutados??(borradorSimulacion?0:dia?.segundosEjecutados??0)} dia={borradorSimulacion?null:dia} escenario={mapa && escenarioMapa != null ? { id: escenarioMapa, relojH: mapa.relojH, dia: esDia, fecha: hora(mapa.relojH) } : null} />
     {!consultandoUrl && !sim && scenario === 'day' && (errorDia || (dia && dia.estadoMotor !== 'EJECUTANDO')) && <div role="status" className="aviso-dia-flotante">{errorDia ? <>{`Conexión interrumpida: ${errorDia}${dia ? ` · último estado conocido: ${dia.estadoMotor}${dia.ultimoError ? ` · ${dia.ultimoError}` : ''}` : ''}`} <button className="ml-2 border border-amber-400 bg-white px-2 py-1 font-bold" onClick={recuperarDia}>Reintentar</button></> : `Motor: ${estadoEnEspanol(dia?.estadoMotor)}${dia?.ultimoError ? ` · ${dia.ultimoError}` : ''}`}</div>}
-    <Nav role={role} setRole={r => { invalidarSim(); setRole(r) }} />
+    <BotonRegistroPedidos />
     <HerramientasV9 esDia={esDia} sim={sim ?? vistaSeleccionada ?? null} segReal={sim ? segReal : vistaSeleccionada?.simulacion.segundosEjecutados ?? (borradorSimulacion?0:dia?.segundosEjecutados ?? 0)} hora={hora} operador={role === 'operador'} />
-    {role!=='registrador'&&mapaError&&<div role="status" className="aviso-conexion"><AlertTriangle className="size-4 shrink-0"/><span>La conexión se está recuperando. Se muestra el último estado recibido.</span><button onClick={refrescar}>Reintentar</button><span className="sr-only">{mapaError}</span></div>}
+    {mapaError&&<div role="status" className="aviso-conexion"><AlertTriangle className="size-4 shrink-0"/><span>La conexión se está recuperando. Se muestra el último estado recibido.</span><button onClick={refrescar}>Reintentar</button><span className="sr-only">{mapaError}</span></div>}
     <SuperficieOperacion>
-          {role==='registrador'&&<div className="panel-registro-pedidos" role="region" aria-label="Registro de pedidos"><div className="mx-auto max-w-[1500px]"><Registrar onCerrar={()=>setRole('visualizador')} motivoNoDisponible={consultandoUrl&&vistaSeleccionada?.simulacion.estado!=='EJECUTANDO'?'Este escenario no está en ejecución. Vuelve al día a día para registrar nuevos pedidos.':undefined} escenarioId={diaRegistro} disponible={!errorDia && (!consultandoUrl || vistaSeleccionada?.simulacion.estado === 'EJECUTANDO')} rastreo={diaRegistro != null && diaRegistro === escenarioMapa && historialActual ? mapa?.rastreo ?? null : null} hora={horaRegistro} onRegistrado={refrescar} historialDesactualizado={estadoHistorial === 'desactualizado'} /></div></div>}
+          <RegistroLateral motivoNoDisponible={consultandoUrl&&vistaSeleccionada?.simulacion.estado!=='EJECUTANDO'?'Este escenario no está en ejecución. Vuelve al día a día para registrar nuevos pedidos.':undefined} escenarioId={diaRegistro} disponible={!errorDia && (!consultandoUrl || vistaSeleccionada?.simulacion.estado === 'EJECUTANDO')} rastreo={diaRegistro != null && diaRegistro === escenarioMapa && historialActual ? mapa?.rastreo ?? null : null} hora={horaRegistro} onRegistrado={refrescar} historialDesactualizado={estadoHistorial==='desactualizado'} />
           {role!=='operador'&&<NavegacionEscenarios actual={escenarioVisible} bloqueada={inicioPendiente||simAlive} onSeleccion={s=>{setAbrirControl(s!=='day');setRole('operador');elegirEscenario(s)}}/>}
 
           {role === 'operador' && <Operator abrirControl={abrirControl} inicioPendiente={inicioPendiente} setInicioPendiente={setInicioPendiente} mapaActual={operacion.conexion === 'actual'} generaciones={generaciones} invalidarSim={invalidarSim} recuperarDia={()=>{if(escenarioUrl!=null)salirDeConsulta();window.sessionStorage.removeItem('paqrap.escenarioPeriodo');recuperarDia()}} onUmbrales={setUmbrales} mapa={mapa} escenarioId={mapaVivo ? escenarioMapa : null} onCambio={refrescar} hora={hora} segReal={(sim??vistaSeleccionada)?.simulacion.segundosEjecutados??segReal} scenario={escenarioVisible} setScenario={elegirEscenario} state={consultandoUrl||scenario==='day'?effectiveState:state} setState={setState} replanned={replanned} setReplanned={setReplanned} sim={sim??vistaSeleccionada} setSim={setSim} unidadSeleccionada={unidadSeleccionada} onUnidad={seleccionarUnidad} buscado={buscado} setBuscado={setBuscado} warehouse={almacenSeleccionado} setWarehouse={seleccionarAlmacen} historialCompleto={historialActual !== null && estadoHistorial === 'actual'} />}
-          {(role === 'visualizador'||role==='registrador') && <Viewer onRecuperar={refrescar} estadoUrl={estadoUrl} esDia={esDia} sim={sim ?? vistaSeleccionada} mapa={mapa} hora={hora} segReal={segReal} scenario={scenario} state={effectiveState} setState={setState} unidadSeleccionada={unidadSeleccionada} onUnidad={seleccionarUnidad} buscado={buscado} setBuscado={setBuscado} warehouse={almacenSeleccionado} setWarehouse={seleccionarAlmacen} />}
+          {role === 'visualizador' && <Viewer onRecuperar={refrescar} estadoUrl={estadoUrl} esDia={esDia} sim={sim ?? vistaSeleccionada} mapa={mapa} hora={hora} segReal={segReal} scenario={scenario} state={effectiveState} setState={setState} unidadSeleccionada={unidadSeleccionada} onUnidad={seleccionarUnidad} buscado={buscado} setBuscado={setBuscado} warehouse={almacenSeleccionado} setWarehouse={seleccionarAlmacen} />}
           <PanelFlota key={`flota-${escenarioMapa ?? 'sin-escenario'}`} unidades={operacion.unidades?.unidades ?? null} detalle={operacion.detalle} hora={hora} seleccion={unidadSeleccionada} onSeleccion={seleccionarUnidad} incidencias={operacion.mapa?.incidencias ?? []} onPedido={setBuscado} />
           <PanelAlmacenesV9 hora={hora} onAlmacen={codigo => seleccionarAlmacen(NOMBRE_ALMACEN[codigo] ?? codigo)} onUnidad={seleccionarUnidad} onPedido={setBuscado}/><PanelDatosV9/><PanelIndicadoresV9 hora={hora} escenarioId={escenarioMapa}/><PanelReportesV9 hora={hora} escenarioId={escenarioMapa}/><AbrirReporteAlTerminar escenarioId={sim && !simViva(sim) && sim.simulacion.tipo !== 'DIA_A_DIA' ? sim.simulacion.escenarioId : null} />
+          <CatalogoV9 />
           <PanelIncidenciasV9 hora={hora} onUnidad={seleccionarUnidad} />
           <PanelEnvios onAlmacen={codigo => seleccionarAlmacen(NOMBRE_ALMACEN[codigo] ?? codigo)} key={`envios-${escenarioMapa ?? 'sin-escenario'}`} mapa={operacion.mapa} unidades={operacion.detalle === 'actual' ? operacion.unidades : null} historial={historialActual} estadoHistorial={estadoHistorial} estadoMapa={operacion.conexion} hora={hora} onPedido={setBuscado} onUnidad={seleccionarUnidad} />
         </SuperficieOperacion>

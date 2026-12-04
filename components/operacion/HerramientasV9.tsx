@@ -6,12 +6,11 @@ import {useV9} from './ContextoV9'
 import {duracionSimulada,duracionConDias,fechaHoraReloj} from '../../lib/operacion/mejorasV9'
 import type {VistaSimulacion} from '../../lib/api/simulacion'
 import {pedir,mensajeError} from '../../lib/api/simulacion'
-import {CatalogoV9} from './CatalogoV9'
 import {DockPanelesV9} from './DockPanelesV9'
 import {CalendarClock, Timer, Clock3, SlidersHorizontal, Settings2, Download, FileDown, FileSpreadsheet, Database, ChevronDown, X, Share2, FolderUp, GripVertical} from 'lucide-react'
 
 export function HerramientasV9({sim,segReal,hora,operador,esDia}:{sim:VistaSimulacion|null;segReal:number;hora:(h:number)=>string;operador:boolean;esDia:boolean}){
- const ctx=useV9(),[abierto,setAbierto]=useState(false),[catalogo,setCatalogo]=useState(false),[actual,setActual]=useState<Date|null>(null),[mensaje,setMensaje]=useState('')
+ const ctx=useV9(),[abierto,setAbierto]=useState(false),[actual,setActual]=useState<Date|null>(null),[mensaje,setMensaje]=useState('')
  const [enlace,setEnlace]=useState('')
  const [exportando,setExportando]=useState<string|null>(null)
  const bloqueoExportacion=useRef(false)
@@ -74,8 +73,8 @@ export function HerramientasV9({sim,segReal,hora,operador,esDia}:{sim:VistaSimul
 
 
  {enlace&&<label className="enlace-compartido">Enlace de consulta del escenario<input aria-label="Enlace de visualización compartida" readOnly value={enlace} onFocus={e=>e.target.select()}/><small>Desde otro dispositivo, utiliza la dirección accesible de tu servidor.</small></label>}
- {abierto&&<FiltrosMapa onCerrar={()=>setAbierto(false)} editable={operador}/>}</div>{catalogo&&<CatalogoV9 onCerrar={()=>setCatalogo(false)}/>}
+ {abierto&&<FiltrosMapa onCerrar={()=>setAbierto(false)} editable={operador}/>}</div>
  </section>
- const preparacion=<div className="preparacion-menu" role="group" aria-label="Preparación del sistema"><button type="button" title="Cargar ventas, bloqueos y mantenimiento" aria-pressed={ctx.panelActivo==='datos'} onClick={()=>{setAbierto(false);ctx.setPanelActivo(ctx.panelActivo==='datos'?null:'datos')}}><FolderUp className="size-4"/><span>Archivos</span></button><div id="preparacion-parametros" className="preparacion-parametros"/><button type="button" title="Catálogo de recursos" onClick={()=>{ctx.setPanelActivo(null);setCatalogo(true)}}><Database className="size-4"/><span>Catálogo</span></button></div>
+ const preparacion=<div className="preparacion-menu" role="group" aria-label="Preparación del sistema"><button type="button" title="Cargar ventas, bloqueos y mantenimiento" aria-pressed={ctx.panelActivo==='datos'} onClick={()=>{setAbierto(false);ctx.setPanelActivo(ctx.panelActivo==='datos'?null:'datos')}}><FolderUp className="size-4"/><span>Archivos</span></button><div id="preparacion-parametros" className="preparacion-parametros"/><button type="button" title="Catálogo de recursos" aria-pressed={ctx.panelActivo==='catalogo'} onClick={()=>ctx.setPanelActivo('catalogo')}><Database className="size-4"/><span>Catálogo</span></button></div>
  return <>{destino?createPortal(contenido,destino):null}{destinoPreparacion?createPortal(preparacion,destinoPreparacion):null}</>
 }

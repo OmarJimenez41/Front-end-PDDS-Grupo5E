@@ -25,7 +25,7 @@ export function PanelDatosV9(){
   setOcupado(false);await cargar();window.dispatchEvent(new Event('paqrap:datos-actualizados'))
  }
  if(!activo)return null
- return <PanelTrabajoV9 titulo="Datos de entrada" descripcion="Carga independiente del escenario. Ventas, bloqueos y mantenimiento se guardan antes de iniciar un periodo." ancho={520}>
+ return <PanelTrabajoV9 lado="izquierda" titulo="Datos de entrada" descripcion="Carga independiente del escenario. Ventas, bloqueos y mantenimiento se guardan antes de iniciar un periodo.">
  <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 leading-relaxed text-blue-900">Puedes elegir <b>varios archivos mensuales a la vez</b> o un ZIP. Un periodo que cruza de mes utiliza todos los archivos necesarios. El sistema informa los registros rechazados y no aplica muestreo.</div>
  <div className="mt-4 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-5 text-center transition hover:border-blue-400" aria-label="Selección de archivos de entrada" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!ocupado)seleccionar(Array.from(e.dataTransfer.files))}}>
  <Upload className="mx-auto mb-2 size-7 text-blue-600" aria-hidden="true"/><h3 className="font-semibold">Agrega tus archivos de entrada</h3><p className="mt-1 leading-relaxed text-slate-500">Selecciona varios archivos de ventas, bloqueos o mantenimiento, o carga un paquete ZIP.</p>
