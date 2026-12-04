@@ -7,7 +7,7 @@ import {ReproductorMovimiento} from './reproductorMovimiento'
 /** The playback queue survives new snapshots; only confirmed routes can move a marker. */
 export function useCuadroMovimiento(mapa:InstantaneaOperacion|null,activo:boolean):CuadroMovimiento|null{
  const reproductor=useRef<ReproductorMovimiento|null>(null)
- if(!reproductor.current)reproductor.current=new ReproductorMovimiento()
+ if(!reproductor.current)reproductor.current=new ReproductorMovimiento(1400,3000)
  const cuadroRaf=useRef<number|null>(null),preferencia=useRef<MediaQueryList|null>(null)
  const [cuadro,setCuadro]=useState<CuadroMovimiento|null>(null)
  const detener=()=>{if(cuadroRaf.current!=null){cancelAnimationFrame(cuadroRaf.current);cuadroRaf.current=null}}

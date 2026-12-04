@@ -6,8 +6,8 @@ export function iniciarControlador(
   escenarioId: number,
   eventos: { mapa: (mapa: InstantaneaOperacion) => void; detalle: (lectura: LecturaOperacion) => void; error: (error: unknown, tieneMapa: boolean) => void },
   api?: ConsultasOperacion,
-  intervalo = 2000,
-  limiteMs = 12000,
+  intervalo: number | (() => number) = 2000,
+  limiteMs: number | (() => number) = 12000,
 ) {
   const abort = new AbortController()
   let activo = true, ejecutando = false, pendiente = false
@@ -29,7 +29,7 @@ export function iniciarControlador(
     const peticion=new AbortController()
     const cancelar=()=>peticion.abort()
     abort.signal.addEventListener('abort',cancelar,{once:true})
-    const limite=setTimeout(()=>peticion.abort(new Error('La consulta tardó demasiado; reintentando automáticamente')),limiteMs)
+    const limite=setTimeout(()=>peticion.abort(new Error('La consulta tardó demasiado; reintentando automáticamente')),typeof limiteMs === 'function' ? limiteMs() : limiteMs)
     try {
       const lectura = await leerOperacion(escenarioId, peticion.signal, publicar, unidades, api)
       if (activo) { unidades = lectura.unidades; eventos.detalle(lectura) }
@@ -40,7 +40,7 @@ export function iniciarControlador(
       ejecutando = false
       if (activo) {
         if (pendiente) { pendiente = false; void ejecutar() }
-        else timer = setTimeout(() => void ejecutar(), intervalo)
+        else timer = setTimeout(() => void ejecutar(), typeof intervalo === "function" ? intervalo() : intervalo)
       }
     }
   }

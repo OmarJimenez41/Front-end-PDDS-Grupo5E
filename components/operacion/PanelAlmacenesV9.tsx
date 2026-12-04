@@ -5,12 +5,16 @@ import {PanelTrabajoV9} from './PanelTrabajoV9'
 import {UmbralesCtx} from './umbrales'
 import {almacenCumple,zonaAlmacen,luzStock,claseLuz} from '../../lib/operacion/mejorasV9'
 import {pedir,mensajeError} from '../../lib/api/simulacion'
-import type {CorteEnvios} from '../../lib/operacion/enviosDetalle'
+import {HORAS_ENTREGAS_RECIENTES,type CorteEnvios} from '../../lib/operacion/enviosDetalle'
 export function PanelAlmacenesV9({hora,onAlmacen,onUnidad,onPedido}:{hora:(h:number)=>string;onAlmacen:(codigo:string)=>void;onUnidad:(id:number)=>void;onPedido:(codigo:string)=>void}){
  const ctx=useV9(),u=useContext(UmbralesCtx),[orden,setOrden]=useState<'codigo'|'ocupacion'|'salida'|'llegada'>('codigo'),[asc,setAsc]=useState(true),[horas,setHoras]=useState(4),[datos,setDatos]=useState<CorteEnvios|null>(null),[error,setError]=useState('')
  const activo=ctx.panelActivo==='almacenes',id=ctx.mapa?.escenarioId,t=ctx.mapa?.relojH??0
  useEffect(()=>{if(!activo||id==null)return;let vivo=true;const abort=new AbortController();let timer:ReturnType<typeof setTimeout>;const cargar=async()=>{try{const d=await pedir<CorteEnvios>(`/api/escenarios/${id}/envios`,{signal:abort.signal});if(vivo){setDatos(d);setError('')}}catch(e){if(vivo)setError(mensajeError(e))}if(vivo)timer=setTimeout(cargar,4000)};void cargar();return()=>{vivo=false;abort.abort();clearTimeout(timer)}},[activo,id])
  if(!activo)return null
+ const abrirEnvios = (codigo:string,vista:'todos'|'entregadas') => {
+  ctx.setConsultaEnvios({almacenCodigo:codigo,vista})
+  ctx.setPanelActivo('envios')
+ }
  const almacenes=(ctx.mapa?.fisico?.almacenes??[]).filter(a=>almacenCumple(a,ctx.filtros,u.stock)).map(a=>{
   const salidas=(datos?.envios??[]).filter(e=>e.origenId===a.id&&e.estado!=='ENTREGADO'&&e.salidaH>t&&e.salidaH<=t+horas)
   const llegadas=(ctx.mapa?.plan?.rutas??[]).filter(r=>r.almacenRetornoId===a.id&&r.horaFinH>t&&r.horaFinH<=t+horas)
@@ -26,7 +30,14 @@ export function PanelAlmacenesV9({hora,onAlmacen,onUnidad,onPedido}:{hora:(h:num
  <div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-xl bg-slate-50 p-2"><b>Salidas previstas</b><p>{new Set(a.salidas.map(e=>e.rutaId)).size} rutas · {a.salidas.reduce((n,e)=>n+e.cantidad,0)} productos</p><p>{a.proximaSalida==null?'Sin salida prevista':hora(a.proximaSalida)}</p></div><div className="rounded-xl bg-slate-50 p-2"><b>Llegadas previstas</b><p>{a.llegadas.length} UT · {a.llegadas.every(r=>r.cargaFinal!=null)?a.llegadas.reduce((n,r)=>n+(r.cargaFinal??0),0)+' productos de retorno':'cantidad no disponible'}</p><p>{a.proximaLlegada==null?'Sin llegada prevista':hora(a.proximaLlegada)}</p></div></div>
  <details className="mt-3"><summary className="cursor-pointer font-semibold">Ver envíos y productos por salir</summary>{a.salidas.length===0&&<p className="mt-2 text-slate-600">No hay envíos previstos en esta ventana.</p>}{a.salidas.map(e=><p key={e.entregaId} className="mt-2 rounded border bg-white p-2"><button className="text-blue-700 underline" onClick={()=>onPedido(e.codigoPedido)}>{e.codigoPedido}</button> · {e.cantidad} productos · <button className="text-blue-700 underline" onClick={()=>{onUnidad(e.vehiculoId);ctx.setPanelActivo('flota')}}>{e.codigoVehiculo}</button><span className="block">Salida {hora(e.salidaH)} · llegada cliente {hora(e.llegadaH)}</span>{e.productos.map((p,i)=><span className="block text-slate-500" key={i}>P{p.pedidoId}-{p.primero} a P{p.pedidoId}-{p.ultimo}</span>)}</p>)}</details>
  <details className="mt-2"><summary className="cursor-pointer font-semibold">Ver UT y productos de retorno</summary>{a.llegadas.length===0&&<p className="mt-2 text-slate-600">No hay retornos previstos en esta ventana.</p>}{a.llegadas.map(r=><p key={r.id} className="mt-2 rounded border p-2"><button className="text-blue-700 underline" onClick={()=>{onUnidad(r.vehiculoId);ctx.setPanelActivo('flota')}}>{ctx.unidades?.unidades.find(u=>u.id===r.vehiculoId)?.codigo??`UT ${r.vehiculoId}`}</button> · ruta {r.id} · llegada {hora(r.horaFinH)} · {r.cargaFinal??'Sin dato de'} productos de retorno</p>)}</details>
- <button className="mt-3 rounded-xl bg-blue-700 px-3 py-2 font-semibold text-white" onClick={()=>{ctx.setFiltros({...ctx.filtros,almacen:a.codigo});ctx.setPanelActivo('envios')}}>Ver tránsito y entregas de este origen</button>
+ <div className="mt-3 flex flex-wrap items-center gap-2">
+  <button type="button" className="rounded-xl bg-blue-700 px-3 py-2 font-semibold text-white" onClick={()=>abrirEnvios(a.codigo,'entregadas')}>
+   Entregados en las últimas {HORAS_ENTREGAS_RECIENTES} horas
+  </button>
+  <button type="button" className="rounded-xl border border-blue-200 px-3 py-2 font-semibold text-blue-700" onClick={()=>abrirEnvios(a.codigo,'todos')}>
+   Ver todos los envíos
+  </button>
+ </div>
  </details>)}</div></details>
  </PanelTrabajoV9>
 }

@@ -1,4 +1,41 @@
 import {trazadoDeRuta,type MapaDatos,type PlanInstantanea} from '../api/operacion'
+import type {CuadroMovimiento} from './transicionMovimiento'
+/** Mantiene visible la arista que ya se recorre mientras el plan nuevo empieza en el siguiente nodo. */
+export function tramosFisicosEnHora(vehiculos:MapaDatos['vehiculos'],cuadro:CuadroMovimiento,rutas:MapaDatos['rutas']):MapaDatos['rutas'] {
+ const fisicos=new Map(cuadro.instantanea?.fisico?.vehiculos.map(v=>[v.id,v]))
+ const inicios=new Map<number,[number,number]>()
+ for(const ruta of rutas){
+  const primero=ruta.porRecorrer?.[0]
+  if(primero&&!inicios.has(ruta.vehiculoId))inicios.set(ruta.vehiculoId,primero)
+ }
+ return vehiculos.flatMap(v=>{
+  if(!cuadro.posiciones[v.id]?.enMovimiento)return []
+  const inicio=inicios.get(v.id)
+  if(inicio&&Math.hypot(v.x-inicio[0],v.y-inicio[1])<1e-6)return []
+  const arista=cuadro.caminos[v.id]?.find(a=>a.salidaH<=cuadro.relojH&&cuadro.relojH<a.llegadaH)
+  const residual=fisicos.get(v.id)?.residual
+  const destino=arista?[arista.x2,arista.y2] as const:
+   residual&&cuadro.relojH<residual.finH?[residual.destinoX,residual.destinoY] as const:null
+  if(!destino||Math.hypot(v.x-destino[0],v.y-destino[1])<1e-6)return []
+  const puntos:[[number,number],[number,number]]=[[v.x,v.y],[destino[0],destino[1]]]
+  return [{id:-v.id,vehiculoId:v.id,tipo:v.tipo,puntos,porRecorrer:puntos,recorrido:[],tramoFisico:true}]
+ })
+}
+
+/** Une el tramo visible a la ruta siguiente solo si comparten el mismo nodo. */
+export function unirTramosARutas(rutas:MapaDatos['rutas'],tramos:MapaDatos['rutas']):MapaDatos['rutas'] {
+ const pendientes=new Map(tramos.map(tramo=>[tramo.vehiculoId,tramo]))
+ const resultado=rutas.map(ruta=>{
+  const tramo=pendientes.get(ruta.vehiculoId),inicio=ruta.porRecorrer?.[0]
+  if(!tramo||!inicio)return ruta
+  const fin=tramo.puntos.at(-1)!
+  if(Math.hypot(fin[0]-inicio[0],fin[1]-inicio[1])>=1e-6)return ruta
+  pendientes.delete(ruta.vehiculoId)
+  return {...ruta,porRecorrer:[...tramo.puntos.slice(0,-1),...ruta.porRecorrer!]}
+ })
+ return [...resultado,...pendientes.values()]
+}
+
 /** Solo reduce vértices colineales del dibujo. No altera tiempos ni trayectoria física. */
 export function prepararRutas(plan:PlanInstantanea|null){
  return (plan?.rutas??[]).map(ruta=>({...ruta,trazado:trazadoDeRuta(ruta)})).filter(r=>r.trazado.length>1).map(ruta=>{

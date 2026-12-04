@@ -11,7 +11,7 @@ assert.equal(JSON.stringify(unidades),copia,'Nunca modifica coordenadas ni orden
 assert.ok([...grupos.values()].every(g=>g.every(v=>unidades.includes(v))),'Conserva las posiciones físicas originales')
 console.log('Agrupación: proximidad en pantalla, zoom, selección, orden estable y coordenadas intactas correctos')
 
-const {prepararRutas,rutasEnHora}=require('../lib/operacion/escenaMapa.ts')
+const {prepararRutas,rutasEnHora,tramosFisicosEnHora,unirTramosARutas}=require('../lib/operacion/escenaMapa.ts')
 const trazado=[{x:0,y:0,instanteH:0},{x:1,y:0,instanteH:1},{x:2,y:0,instanteH:2},{x:2,y:0,instanteH:3},{x:2,y:1,instanteH:4},{x:2,y:2,instanteH:5},{x:2,y:1,instanteH:6}]
 const r={id:1,vehiculoId:1,tipoVehiculo:'AUTO',horaInicioH:0,horaFinH:6,trazado},original=JSON.stringify(trazado),preparadas=prepararRutas({rutas:[r]})
 assert.deepEqual(preparadas[0].puntos,[[0,0],[2,0],[2,2],[2,1]],'Conserva giros y cambios de sentido')
@@ -40,3 +40,13 @@ assert.deepEqual(reconstruida[0].puntos,preparadas[0].puntos,'Reconstruye la geo
 assert.deepEqual(rutasEnHora(reconstruida,2.5,true)[0].porRecorrer[0],[2,0],'Conserva las esperas entre segmentos de la API liviana')
 assert.deepEqual(ligera.trazado,[],'No altera la instantánea del servidor')
 console.log('API liviana: rutas reconstruidas desde trayectoria y esperas conservadas')
+
+const unidadVisible={id:1,x:27,y:15.6,tipo:'BICICLETA'}
+const cuadroPendiente={relojH:2,posiciones:{1:{enMovimiento:true}},caminos:{1:[{x1:27,y1:16,x2:27,y2:15,salidaH:1,llegadaH:3}]}}
+const siguiente={vehiculoId:1,porRecorrer:[[27,15],[27,14]]}
+assert.deepEqual(tramosFisicosEnHora([unidadVisible],cuadroPendiente,[siguiente])[0].porRecorrer,[[27,15.6],[27,15]])
+assert.deepEqual(tramosFisicosEnHora([unidadVisible],cuadroPendiente,[{vehiculoId:1,porRecorrer:[[27,15.6],[27,15]]}]),[])
+assert.deepEqual(tramosFisicosEnHora([unidadVisible],{...cuadroPendiente,posiciones:{1:{enMovimiento:false}}},[siguiente]),[])
+const aristaReal=tramosFisicosEnHora([unidadVisible],cuadroPendiente,[siguiente])
+assert.deepEqual(unirTramosARutas([siguiente],aristaReal).map(r=>r.porRecorrer),[[[27,15.6],[27,15],[27,14]]])
+assert.equal(unirTramosARutas([{...siguiente,porRecorrer:[[27,13],[26,13]]}],aristaReal).length,2,'Un nodo distinto conserva líneas separadas')

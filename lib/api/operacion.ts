@@ -11,6 +11,7 @@ export interface AlmacenFisico { id: number; codigo: string; x: number; y: numbe
 export interface VehiculoFisico { id: number; codigo: string; tipo: TipoVehiculo; almacenBaseId: number; capacidad: number; x: number; y: number; carga: number; disponible: boolean; residual?: Residual | null }
 
 export interface ServicioFisico { entregaId: string; vehiculoId: number; pedidoId: number; llegadaH: number; finH: number; cantidad: number; confirmada: boolean }
+export interface CambioCargaFisico { id: string; vehiculoId: number; instanteH: number; x: number; y: number; variacion: number }
 export interface EstadoOperacion {
   escenarioId: number
   versionEstado: number
@@ -75,7 +76,7 @@ export interface IntentoPlanificacion {
 export interface InstantaneaOperacion {
   ultimoIntento?: IntentoPlanificacion | null
   versionContrato: number; escenarioId: number; versionEstado: number; relojH: number; aplicable: boolean
-  fisico: { relojH: number; almacenes: AlmacenFisico[]; vehiculos: VehiculoInstantanea[]; servicios: ServicioFisico[] } | null
+  fisico: { relojH: number; almacenes: AlmacenFisico[]; vehiculos: VehiculoInstantanea[]; servicios: ServicioFisico[]; cambiosCarga?: CambioCargaFisico[] } | null
   acumulado: Acumulado | null; plan: PlanInstantanea | null; pedidos: Pedido[]; incidencias: Incidencia[]
 }
 export type EstadoUnidad = 'EN_BASE' | 'PROGRAMADA' | 'EN_RUTA' | 'EN_SERVICIO' | 'AVERIADA' | 'EN_MANTENIMIENTO' | 'NO_DISPONIBLE'
@@ -109,6 +110,8 @@ const residualValido = (r: unknown) => r === null || (objeto(r) && numeros(r, ['
 const vehiculoValido = (v: unknown) => objeto(v) && numeros(v, ['id', 'almacenBaseId', 'capacidad', 'x', 'y', 'carga']) &&
   typeof v.codigo === 'string' && tipoVehiculoValido(v.tipo) && typeof v.disponible === 'boolean' && residualValido(v.residual)
 const servicioValido = (s: unknown) => objeto(s) && typeof s.entregaId === 'string' && numeros(s, ['vehiculoId', 'pedidoId', 'llegadaH', 'finH', 'cantidad']) && typeof s.confirmada === 'boolean'
+const cambioCargaValido = (c: unknown) => objeto(c) && typeof c.id === 'string' &&
+  numeros(c, ['vehiculoId', 'instanteH', 'x', 'y', 'variacion'])
 const almacenValido = (a: unknown) => objeto(a) && numeros(a, ['id', 'x', 'y']) && typeof a.codigo === 'string' &&
   typeof a.central === 'boolean' && nullableNumero(a.capacidad) && nullableNumero(a.stock)
 const aristaValida = (a: unknown) => objeto(a) && numeros(a, ['x1', 'y1', 'x2', 'y2', 'salidaH', 'llegadaH'])
@@ -140,7 +143,8 @@ export async function consultarInstantanea(escenarioId: number, signal?: AbortSi
 export function validarInstantanea(v:unknown,escenarioId:number):InstantaneaOperacion {
   if (!encabezadoValido(v, escenarioId) || !Number.isSafeInteger(v.versionEstado) || typeof v.aplicable !== 'boolean' ||
       !Array.isArray(v.pedidos) || !v.pedidos.every(pedidoValido) || !Array.isArray(v.incidencias) || !v.incidencias.every(incidenciaValida) ||
-      (v.fisico !== null && (!objeto(v.fisico) || !numero(v.fisico.relojH) || !Array.isArray(v.fisico.almacenes) || !v.fisico.almacenes.every(almacenValido) || !Array.isArray(v.fisico.vehiculos) || !v.fisico.vehiculos.every(vehiculoValido) || !Array.isArray(v.fisico.servicios) || !v.fisico.servicios.every(servicioValido))) ||
+      (v.fisico !== null && (!objeto(v.fisico) || !numero(v.fisico.relojH) || !Array.isArray(v.fisico.almacenes) || !v.fisico.almacenes.every(almacenValido) || !Array.isArray(v.fisico.vehiculos) || !v.fisico.vehiculos.every(vehiculoValido) || !Array.isArray(v.fisico.servicios) || !v.fisico.servicios.every(servicioValido) ||
+        (v.fisico.cambiosCarga !== undefined && (!Array.isArray(v.fisico.cambiosCarga) || !v.fisico.cambiosCarga.every(cambioCargaValido))))) ||
       (v.plan !== null && (!objeto(v.plan) || !Array.isArray(v.plan.rutas) || !v.plan.rutas.every(rutaValida)))) {
     throw new Error('Contrato inválido de mapa operativo')
   }

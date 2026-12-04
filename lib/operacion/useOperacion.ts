@@ -20,7 +20,9 @@ const inicial = (escenarioId: number | null): EstadoConsultaOperacion => ({
 })
 
 /** Un solo ciclo activo por escenario; refrescar adelanta el próximo ciclo sin solaparlo. */
-export function useOperacion(escenarioId: number | null) {
+export function useOperacion(escenarioId: number | null, simulando = false) {
+  const activo = useRef(simulando)
+  useEffect(() => { activo.current = simulando }, [simulando])
   const [estado, setEstado] = useState<EstadoConsultaOperacion>(() => inicial(escenarioId))
   const solicitar = useRef<() => void>(() => {})
   const refrescar = useCallback(() => solicitar.current(), [])
@@ -41,7 +43,7 @@ export function useOperacion(escenarioId: number | null) {
           ...prev, conexion: tieneMapa ? 'desactualizado' : 'error', detalle: prev.unidades ? 'desactualizado' : 'pendiente',
           error: error instanceof Error ? error.message : 'Error de conexión',
         } : prev),
-    })
+    }, undefined, () => activo.current ? 750 : 2000, () => activo.current ? 4500 : 12000)
     solicitar.current = controlador.refrescar
     return () => { controlador.cerrar(); solicitar.current = () => {} }
   }, [escenarioId])

@@ -30,6 +30,20 @@ const signal = new AbortController().signal
 
 async function main() {
   {
+    const anterior = unidades(2), nuevo = mapa(3), cortes = []
+    const resultado = await leerOperacion(1, signal, m => { cortes.push(m); return true }, anterior, {
+      vista: (_id, corte) => new Promise((_, rechazar) => {
+        corte.addEventListener('abort', () => rechazar(corte.reason), { once: true })
+      }),
+      mapa: async () => nuevo,
+      unidades: async () => assert.fail('no debe bloquear el mapa esperando el panel'),
+    }, 5)
+    assert.deepEqual(cortes, [nuevo])
+    assert.equal(resultado.mapa, nuevo)
+    assert.equal(resultado.unidades, anterior)
+    assert.equal(resultado.estadoDetalle, 'desactualizado')
+  }
+  {
   // Cada generación resuelve /actual; las respuestas anteriores no se publican.
   const pendientes = [], llamadas = [], publicados = [], errores = []
   const diferida = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }

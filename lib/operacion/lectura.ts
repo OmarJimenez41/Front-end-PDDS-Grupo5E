@@ -21,10 +21,24 @@ const coincide = (a: InstantaneaOperacion, b: InstantaneaOperacion, u: UnidadesO
 /** Devuelve cada mapa válido inmediatamente; las fichas solo son actuales tras la comprobación A/U/B. */
 export async function leerOperacion(
   id: number, signal: AbortSignal, publicarMapa: (mapa: InstantaneaOperacion) => boolean,
-  anterior: UnidadesOperacion | null, api: ConsultasOperacion = consultas,
+  anterior: UnidadesOperacion | null, api: ConsultasOperacion = consultas, plazoVistaMs = 1500,
 ): Promise<LecturaOperacion> {
   if(api.vista){
-    const {mapa,unidades}=await api.vista(id,signal)
+    const vista = new AbortController()
+    const limite = setTimeout(() => vista.abort(), plazoVistaMs)
+    let lectura: Awaited<ReturnType<NonNullable<ConsultasOperacion['vista']>>>
+    try {
+      lectura = await api.vista(id, AbortSignal.any([signal, vista.signal]))
+    } catch (error) {
+      if (signal.aborted) throw error
+      // Si la vista combinada tarda, el mapa puede seguir con su propia lectura confirmada.
+      const mapa = await api.mapa(id, signal)
+      if (!publicarMapa(mapa)) throw new Error('Versión anterior o escenario incorrecto')
+      return { mapa, unidades: anterior, estadoDetalle: anterior ? 'desactualizado' : 'pendiente' }
+    } finally {
+      clearTimeout(limite)
+    }
+    const {mapa,unidades}=lectura
     if(mapa.escenarioId!==unidades.escenarioId||mapa.relojH!==unidades.relojH||!publicarMapa(mapa))throw new Error('Corte operativo incoherente o anterior')
     return {mapa,unidades,estadoDetalle:'actual'}
   }

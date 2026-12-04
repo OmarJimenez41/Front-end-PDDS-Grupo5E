@@ -2,6 +2,7 @@ import type {RutaPlan} from '../api/operacion'
 export interface ProductosEntrega {entregaId:string;pedidoId:number;primero:number;ultimo:number;rutaId:number|null;vehiculoId:number|null}
 export interface EnvioDetalle {entregaId:string;pedidoId:number;codigoPedido:string;destinoX:number;destinoY:number;rutaId:number;vehiculoId:number;codigoVehiculo:string|null;origenId:number|null;origenCodigo:string|null;salidaH:number;llegadaH:number;retornoH:number;entregaRealH:number|null;estado:string;cantidad:number;productos:ProductosEntrega[];ruta:RutaPlan;estadoPedido:string;pedidoEntregadoEnH:number|null;cantidadPedido:number}
 export interface CorteEnvios {escenarioId:number;versionEstado:number;relojH:number;planAplicable:boolean;envios:EnvioDetalle[]}
+export const HORAS_ENTREGAS_RECIENTES = 4
 export type VistaEnvios='todos'|'transito'|'salidas'|'entregadas'|'futuras'
 export function filtrarEnvios(envios:EnvioDetalle[],vista:VistaEnvios,reloj:number,horas:number,origen='todos') {
  return envios.filter(e=>(origen==='todos'||e.origenCodigo===origen)&&(

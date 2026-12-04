@@ -4,10 +4,11 @@ import { confirmarMapa, confirmarMovimiento } from '../../lib/operacion/latencia
 import { filtrosIniciales, limitesFlota, type FiltrosV9 } from '../../lib/operacion/mejorasV9'
 import type { InstantaneaOperacion, UnidadesOperacion, RutaPlan } from '../../lib/api/operacion'
 export type PanelActivo='flota'|'almacenes'|'envios'|'incidencias'|'datos'|'reportes'|'indicadores'|null
+type ConsultaEnvios = {vehiculoId:number} | {almacenCodigo:string;vista:'todos'|'entregadas'}
 interface Contexto {
  herramientasVisibles:boolean;setHerramientasVisibles:(v:boolean|((prev:boolean)=>boolean))=>void
  conexion:string;recibidoEn:number|null
- consultaEnvios:{vehiculoId:number}|null;setConsultaEnvios:(v:{vehiculoId:number}|null)=>void
+ consultaEnvios:ConsultaEnvios|null;setConsultaEnvios:(v:ConsultaEnvios|null)=>void
  panelActivo:PanelActivo;setPanelActivo:(p:PanelActivo)=>void
  filtros:FiltrosV9; setFiltros:(v:FiltrosV9)=>void
  limites:typeof limitesFlota; setLimites:(v:typeof limitesFlota)=>void
@@ -21,7 +22,7 @@ const Ctx=createContext<Contexto>({herramientasVisibles:true,setHerramientasVisi
 export const useV9=()=>useContext(Ctx)
 export function ContextoV9({children,mapa,unidades,conexion='cargando',recibidoEn=null,almacenSeleccionado=null}:{children:ReactNode;conexion?:string;recibidoEn?:number|null;mapa:InstantaneaOperacion|null;unidades:UnidadesOperacion|null;almacenSeleccionado?:string|null}) {
  const [herramientasVisibles,setHerramientasVisibles]=useState(true)
- const [consultaEnvios,setConsultaEnvios]=useState<{vehiculoId:number}|null>(null)
+ const [consultaEnvios,setConsultaEnvios]=useState<ConsultaEnvios|null>(null)
  const [panelActivo,setPanelActivo]=useState<PanelActivo>(null)
  useEffect(()=>{const cerrar=(e:KeyboardEvent)=>{if(e.key==='Escape')setPanelActivo(null)};document.addEventListener('keydown',cerrar);return()=>document.removeEventListener('keydown',cerrar)},[])
  const [filtros,setFiltros]=useState(filtrosIniciales),[limites,setLimites]=useState(limitesFlota)

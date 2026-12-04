@@ -14,6 +14,9 @@ const ICONO_TIPO:Record<TipoVehiculo,LucideIcon>={AUTO:Car,MOTO:Motorbike,BICICL
 const Entregando=((props:ComponentProps<typeof Navigation>)=><Navigation {...props} style={{...props.style,transform:'rotate(90deg)'}}/>) as LucideIcon
 const ICONO_ESTADO:Record<EstadoUnidad,LucideIcon>={EN_BASE:Warehouse,PROGRAMADA:Clock3,EN_RUTA:Navigation,EN_SERVICIO:Entregando,AVERIADA:Wrench,EN_MANTENIMIENTO:Wrench,NO_DISPONIBLE:Ban}
 
+const etiquetaEstadoUnidad = (u: UnidadOperativa) =>
+ u.estado === 'EN_BASE' && u.enAlmacen === false ? 'En espera fuera de almacén' : estadoEnEspanol(u.estado)
+
 type Extendida=UnidadOperativa&Partial<MetricasUnidad>
 type Orden='ocupacionPct'|'salidaH'|'llegadaH'|'llegadaDestinoH'|'destinoKm'|'origenKm'|'recorridoKm'|'destinoMin'|'origenMin'
 export function ordenarUnidades<T extends Extendida>(unidades:T[],campo:Orden,ascendente:boolean):T[] {
@@ -60,7 +63,7 @@ export function PanelFlota({unidades,detalle,hora,seleccion,onSeleccion,incidenc
     {(()=>{const T=ICONO_TIPO[u.tipo]??Car,E=ICONO_ESTADO[u.estado]??Ban,v=u[medida],unidad=medida.endsWith('Min')?'min':'km',nombreMedida=opciones.find(o=>o[0]===medida)?.[1]??'';return <span className="flota-fila">
      <T className="flota-icono" aria-label={estadoEnEspanol(u.tipo)}><title>{estadoEnEspanol(u.tipo)}</title></T>
      <strong>{u.codigo}</strong>
-     <E className="flota-icono flota-estado" aria-label={estadoEnEspanol(u.estado)}><title>{estadoEnEspanol(u.estado)}</title></E>
+     <E className="flota-icono flota-estado" aria-label={etiquetaEstadoUnidad(u)}><title>{etiquetaEstadoUnidad(u)}</title></E>
      <span className="flota-distancia" title={nombreMedida}><Flag className="flota-icono" aria-hidden="true"/>{v==null?'—':`${numero.format(v)} ${unidad}`}</span>
      {campo!=='ocupacionPct'&&campo!==medida&&<span className="flota-unidad-orden" title={opciones.find(o=>o[0]===campo)?.[1]}>{valorOrden(u)}</span>}
      <b className={`flota-pct ${claseLuz[luzOcupacion(u.ocupacionPct,u.capacidad,ctx.limites)]}`} title="Productos a bordo / capacidad (ocupación)">{numero.format(u.carga)}/{numero.format(u.capacidad)}{u.ocupacionPct==null?'':<small> ({Math.round(u.ocupacionPct)} %)</small>}</b>
@@ -68,7 +71,7 @@ export function PanelFlota({unidades,detalle,hora,seleccion,onSeleccion,incidenc
 </button></li>)}</ul>
    {lista.length===0&&<p className="flota-vacia">{unidades?'No hay unidades que coincidan con los filtros.':'Cargando flota…'}</p>}</details>
    {ficha&&<section className="flota-ficha" aria-label={`Detalle de ${ficha.codigo}`}>
-    <h3>{ficha.codigo} · {estadoEnEspanol(ficha.tipo)}</h3><p>{estadoEnEspanol(ficha.estado)} · {numero.format(ficha.carga)} / {numero.format(ficha.capacidad)} unidades</p>
+    <h3>{ficha.codigo} · {estadoEnEspanol(ficha.tipo)}</h3><p>{etiquetaEstadoUnidad(ficha)} · {numero.format(ficha.carga)} / {numero.format(ficha.capacidad)} unidades</p>
     <dl className="flota-ficha-datos"><div><dt>Ocupación</dt><dd className={claseLuz[luzOcupacion(ficha.ocupacionPct,ficha.capacidad,ctx.limites)]}>{numero.format(ficha.carga)}/{numero.format(ficha.capacidad)}{ficha.ocupacionPct==null?'':` (${Math.round(ficha.ocupacionPct)} %)`}</dd></div><div><dt>Origen</dt><dd>{ficha.origen?.codigo??'Sin asignación'}</dd></div><div><dt>Destino</dt><dd>{ficha.destino?.codigo??'Sin asignación'}</dd></div><div><dt>Salida</dt><dd>{ficha.salidaH==null?'No disponible':hora(ficha.salidaH)}</dd></div><div><dt>Próxima llegada</dt><dd>{metricas?.llegadaDestinoH==null?'No disponible':hora(metricas.llegadaDestinoH)}</dd></div><div><dt>Retorno</dt><dd>{ficha.llegadaH==null?'No disponible':hora(ficha.llegadaH)}</dd></div><div><dt>Hasta destino</dt><dd>{trayecto(metricas?.destinoKm,metricas?.destinoMin)}</dd></div><div><dt>Desde salida</dt><dd>{trayecto(metricas?.origenKm,metricas?.origenMin)}</dd></div><div><dt>Recorrido acumulado</dt><dd>{cantidadConUnidad(ficha.recorridoKm,'km')}</dd></div></dl>
     <button className="flota-ver-envios" onClick={()=>{ctx.setConsultaEnvios({vehiculoId:ficha.id});ctx.setPanelActivo('envios')}}>Ver envíos y productos de esta unidad</button>
     <h4>{ficha.estado==='PROGRAMADA'?'Pedidos programados':'Pedidos y parciales asociados'}</h4>{ficha.pedidos.length===0&&<p>Sin pedidos asociados.</p>}{ficha.pedidos.map((p,i)=><p key={`${p.id}-${i}`}><button className="text-blue-700 underline" onClick={()=>onPedido(p.codigo)}>{p.codigo}</button> · {numero.format(p.cantidad)} unidades · ETA {p.etaH==null?'Sin asignación':hora(p.etaH)}</p>)}

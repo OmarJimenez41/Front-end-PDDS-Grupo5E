@@ -38,10 +38,10 @@ global.performance={now:()=>now};global.requestAnimationFrame=f=>{frames.set(++s
 const {useCuadroMovimiento}=require('../lib/operacion/useMovimiento.ts');Module._load=original
 const render=m=>{cursor=0;useCuadroMovimiento(m,true)}
 const cuadro=t=>{now=t;const pendientes=[...frames.values()];frames.clear();pendientes.forEach(f=>f(t))}
-render(mapa(0,0,1,tramo));now=60000;render(mapa(1,1,1,tramo));cuadro(60000);cuadro(90000)
+render(mapa(0,0,1,tramo));now=60000;render(mapa(1,1,1,tramo));cuadro(60000);cuadro(61500)
 assert.equal(state.posiciones[1].x,.5)
 const pendientes=frames.size;render(mapa(1,1,2,tramo));assert.equal(frames.size,pendientes)
-cuadro(105000);assert.equal(state.posiciones[1].x,.75)
+cuadro(62250);assert.equal(state.posiciones[1].x,.75)
 unmount();assert.equal(frames.size,0)
 console.log('Movimiento: llegadas, esperas, viajes consecutivos, replanificación residual, continuidad interrumpida y desmontaje correctos')
 

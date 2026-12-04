@@ -181,22 +181,22 @@ export function validarCobertura(fechaHoraInicio: string) {
 }
 
 /** Inicia los cinco días; responde 409 con la causa si faltan archivos de ventas. */
-export function iniciarCincoDias(fechaHoraInicio: string, duracionRealMin?: number) {
+export function iniciarCincoDias(fechaHoraInicio: string, duracionRealMin?: number, multiplicadorVelocidad?: number) {
   const comienzo=performance.now()
   return pedir<VistaSimulacion>('/api/simulaciones/cinco-dias', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fechaHoraInicio: sinZona(fechaHoraInicio), duracionRealMin }),
+    body: JSON.stringify({ fechaHoraInicio: sinZona(fechaHoraInicio), duracionRealMin, multiplicadorVelocidad }),
   }).then(async v=>{const {inicioMedido}=await import('../operacion/latencia');inicioMedido(v.simulacion.escenarioId,comienzo);return v})
 }
 
-/** Inicia la simulación hasta el colapso; `duracionRealMin` fija el ritmo (lo que tardarían cinco días simulados). */
-export function iniciarColapso(fechaHoraInicio: string, duracionRealMin?: number) {
+/** Inicia la simulación hasta el colapso con la velocidad elegida. */
+export function iniciarColapso(fechaHoraInicio: string, duracionRealMin?: number, multiplicadorVelocidad?: number) {
   const comienzo=performance.now()
   return pedir<VistaSimulacion>('/api/simulaciones/colapso', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fechaHoraInicio: sinZona(fechaHoraInicio), duracionRealMin }),
+    body: JSON.stringify({ fechaHoraInicio: sinZona(fechaHoraInicio), duracionRealMin, multiplicadorVelocidad }),
   }).then(async v=>{const {inicioMedido}=await import('../operacion/latencia');inicioMedido(v.simulacion.escenarioId,comienzo);return v})
 }
 
